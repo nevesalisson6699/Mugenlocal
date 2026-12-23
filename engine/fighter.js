@@ -11,6 +11,8 @@ import {
   drawKamehamehaCharge,
 } from './charArt.js';
 
+const METER_GAIN_SCALE = 0.62;
+
 export const STATE = {
   IDLE: 'IDLE',
   WALK_F: 'WALK_F',
@@ -31,6 +33,7 @@ export const STATE = {
   HITSTUN: 'HITSTUN',
   KNOCKDOWN: 'KNOCKDOWN',
   GETUP: 'GETUP',
+  KO: 'KO',
   VICTORY: 'VICTORY',
   DEFEAT: 'DEFEAT',
 };
@@ -184,7 +187,7 @@ export class Fighter {
 
   addMeter(amount, audio = null) {
     const prev = this.superMeter;
-    this.superMeter = Math.max(0, Math.min(100, this.superMeter + amount));
+    this.superMeter = Math.max(0, Math.min(100, this.superMeter + amount * METER_GAIN_SCALE));
     if (prev < 100 && this.superMeter >= 100 && audio) {
       audio.playSfx('meterFull');
     }
@@ -271,7 +274,7 @@ export class Fighter {
     const h =
       this.state === STATE.CROUCH || this.state === STATE.BLOCK_CROUCH
         ? this.def.attributes.height * 0.66
-        : this.state === STATE.KNOCKDOWN
+        : this.state === STATE.KNOCKDOWN || this.state === STATE.KO
           ? 44
           : this.def.attributes.height * 0.96;
     return {
@@ -507,6 +510,19 @@ export class Fighter {
     }
 
     // State-specific logic
+    if (this.state === STATE.KO) {
+      this.chargeTimer = 0;
+      this.currentMove = null;
+      this.currentMoveKey = null;
+      this.vx *= this.grounded ? 0.72 : 0.985;
+      this._applyPhysics(dt, stage, audio);
+      if (this.grounded) {
+        this.y = FLOOR_Y;
+        this.vy = 0;
+      }
+      return;
+    }
+
     if (this.state === STATE.VICTORY || this.state === STATE.DEFEAT) {
       this.vx *= 0.85;
       this.chargeTimer = 0;
@@ -936,13 +952,14 @@ export class Fighter {
     ctx.fill();
 
     // Pixelated afterimage trail
-    const targetH = Math.round(this.def.attributes.height * 1.08);
+    const targetH = Math.max(125, Math.min(155, Math.round(this.def.attributes.height * 1.08)));
     for (const img of this.afterimages) {
       ctx.save();
       ctx.globalAlpha = img.alpha * 0.62;
       ctx.translate(Math.round(img.x), Math.round(img.y));
       const drawnExt = spriteLoader.drawSheetFrame(ctx, this.def.id, img.state, this.animTime, 0, {
         facing: img.facing,
+        targetHeight: targetH,
       });
       const drawnIdle = !drawnExt && spriteLoader.drawIdleSprite(ctx, this.def.id, img.state, this.animTime, 0, {
         facing: img.facing,
@@ -966,21 +983,29 @@ export class Fighter {
     // Multi-layer Pixel Energy Aura (Special / Super / Charge / MAX)
     const isCharging = this.state === STATE.CHARGE;
     const isSuper = this.superAuraTimer > 0 || this.state === STATE.ATTACK_SUPER;
+    const isReady = this.superMeter >= 100 &&
+      this.state !== STATE.KO &&
+      this.state !== STATE.DEFEAT &&
+      this.state !== STATE.VICTORY &&
+      !isCharging &&
+      !isSuper;
     const showAura =
       isCharging ||
       isSuper ||
-      this.state === STATE.ATTACK_SPECIAL;
+      isReady;
 
     if (showAura) {
-      const auraCol = isSuper || (isCharging && this.superMeter >= 85)
+      const auraCol = isSuper || isReady || (isCharging && this.superMeter >= 85)
         ? this.def.superAuraColor
         : this.def.auraColor;
-      const power = isSuper
-        ? 1.28
-        : isCharging
-          ? 0.85 + Math.min(0.45, this.chargeTimer * 0.25) + (this.superMeter / 100) * 0.22
-          : 0.85;
-      this._drawAura(ctx, auraCol, power, isCharging);
+      const power = isReady
+        ? 0.34 + 0.08 * (0.5 + 0.5 * Math.sin(this.animTime * 5))
+        : isSuper
+          ? 1.28
+          : isCharging
+            ? 0.85 + Math.min(0.45, this.chargeTimer * 0.25) + (this.superMeter / 100) * 0.22
+            : 0.85;
+      this._drawAura(ctx, auraCol, power, isCharging, isReady);
     }
 
     // Crisp 2-frame solid white impact flash or Hulk green super-armor flash
@@ -1007,6 +1032,7 @@ export class Fighter {
       auraColor: this.def.auraColor,
       superAuraColor: this.def.superAuraColor,
       blockFlashFrames: this.blockFlashFrames,
+      targetHeight: targetH,
     });
     const drewIdle = !drewExternal && spriteLoader.drawIdleSprite(ctx, this.def.id, this.state, this.animTime, this.stateFrame, {
       facing: this.facing,
@@ -1063,9 +1089,9 @@ export class Fighter {
     ctx.restore();
   }
 
-  _drawAura(ctx, color, power, isCharging = false) {
+  _drawAura(ctx, color, power, isCharging = false, isReady = false) {
     const h = Math.round(this.def.attributes.height * 1.18 * power);
-    const w = Math.round(this.def.attributes.width * 1.15 * power);
+    const w = Math.round(this.def.attributes.width * 1.4 * power);
     const t = this.animTime;
     ctx.save();
     ctx.translate(Math.round(this.x), Math.round(this.y));
@@ -1080,6 +1106,11 @@ export class Fighter {
     ctx.ellipse(0, haloY, w * 0.72, h * 0.4, 0, 0, Math.PI * 2);
     ctx.fill();
 
+    if (isReady) {
+      ctx.restore();
+      return;
+    }
+
     const footGlow = ctx.createRadialGradient(0, 2, 0, 0, 2, w * 0.76);
     footGlow.addColorStop(0, `${color}36`);
     footGlow.addColorStop(0.62, `${color}16`);
@@ -1089,33 +1120,34 @@ export class Fighter {
     ctx.ellipse(0, 2, w * 0.76, Math.max(3, w * 0.13), 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const flameGradient = ctx.createLinearGradient(0, 5, 0, -h);
+    const flameGradient = ctx.createLinearGradient(0, 10, 0, -h);
     flameGradient.addColorStop(0, `${color}00`);
-    flameGradient.addColorStop(0.1, `${color}18`);
-    flameGradient.addColorStop(0.28, `${color}aa`);
-    flameGradient.addColorStop(0.82, `${color}dd`);
-    flameGradient.addColorStop(1, `${color}66`);
+    flameGradient.addColorStop(0.16, `${color}12`);
+    flameGradient.addColorStop(0.42, `${color}66`);
+    flameGradient.addColorStop(0.84, `${color}aa`);
+    flameGradient.addColorStop(1, `${color}36`);
 
-    ctx.globalAlpha = isCharging ? 0.72 : 0.58;
-    for (let i = -3; i <= 3; i++) {
-      const baseX = i * (w * 0.2);
-      const sway = Math.sin(t * 7 + i * 1.7) * w * 0.07;
-      const peak = h * (0.68 + 0.24 * (0.5 + 0.5 * Math.sin(t * 8 + i * 2.3)));
-      const flameW = Math.max(5, w * (0.11 - Math.abs(i) * 0.009));
+    ctx.globalAlpha = isCharging ? 0.56 : 0.42;
+    for (let i = -2; i <= 2; i++) {
+      const baseX = i * (w * 0.28);
+      const sway = Math.sin(t * 6 + i * 1.7) * w * 0.1;
+      const peak = h * (0.58 + 0.22 * (0.5 + 0.5 * Math.sin(t * 6.5 + i * 2.3)));
+      const flameW = Math.max(7, w * (0.2 - Math.abs(i) * 0.025));
       ctx.beginPath();
-      ctx.moveTo(baseX - flameW, 0);
-      ctx.quadraticCurveTo(baseX - flameW * 1.35 + sway, -peak * 0.48, baseX + sway, -peak);
-      ctx.quadraticCurveTo(baseX + flameW * 1.35 + sway, -peak * 0.48, baseX + flameW, 0);
-      ctx.quadraticCurveTo(baseX + flameW * 0.55, 5, baseX - flameW, 0);
+      ctx.moveTo(baseX - flameW, 4);
+      ctx.quadraticCurveTo(baseX - flameW * 1.4 + sway, -peak * 0.42, baseX + sway, -peak);
+      ctx.quadraticCurveTo(baseX + flameW * 1.4 + sway, -peak * 0.42, baseX + flameW, 4);
+      ctx.quadraticCurveTo(baseX + flameW * 0.6, 9, baseX, 7);
+      ctx.quadraticCurveTo(baseX - flameW * 0.6, 9, baseX - flameW, 4);
       ctx.closePath();
       ctx.fillStyle = flameGradient;
       ctx.fill();
 
       ctx.beginPath();
       ctx.moveTo(baseX, -peak * 0.12);
-      ctx.quadraticCurveTo(baseX - flameW * 0.3 + sway, -peak * 0.48, baseX + sway * 0.55, -peak * 0.78);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)';
-      ctx.lineWidth = Math.max(1, flameW * 0.16);
+      ctx.quadraticCurveTo(baseX - flameW * 0.2 + sway, -peak * 0.48, baseX + sway * 0.55, -peak * 0.78);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+      ctx.lineWidth = Math.max(1, flameW * 0.1);
       ctx.stroke();
     }
 

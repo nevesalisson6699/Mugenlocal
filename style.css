@@ -1259,10 +1259,10 @@ body {
 /* ---------------- VICTORY MODAL ---------------- */
 .victory-modal {
   display: grid;
-  grid-template-columns: minmax(130px, 180px) minmax(0, 1fr) minmax(220px, 270px);
+  grid-template-columns: minmax(140px, 180px) minmax(320px, 1fr) minmax(290px, 340px);
   gap: 18px;
   align-items: center;
-  width: min(1120px, 98%);
+  width: min(1220px, 98%);
   max-height: calc(100vh - 28px);
   overflow-y: auto;
   border-color: var(--gold);
@@ -1330,12 +1330,12 @@ body {
 
 .deadpool-egg {
   display: grid;
-  grid-template-columns: minmax(48px, 62px) minmax(0, 1fr);
+  grid-template-columns: minmax(76px, 88px) minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
   min-width: 0;
-  min-height: 132px;
+  min-height: 144px;
   opacity: 0;
   transform: translateX(38px) translateY(5px);
   pointer-events: none;
@@ -1352,22 +1352,20 @@ body {
   align-items: center;
   justify-content: center;
   min-width: 0;
+  overflow: visible;
   height: 100%;
-  padding-top: 14px;
+  padding-top: 16px;
 }
 
 .deadpool-egg-host {
   display: block;
   width: auto;
-  height: clamp(110px, 17vh, 145px);
-  max-width: 52px;
+  height: clamp(120px, 17vh, 140px);
+  max-width: 76px;
   object-fit: contain;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
-  border: 2px solid #f8fafc;
-  outline: 2px solid var(--crimson);
-  background: #101827;
-  filter: drop-shadow(0 0 8px rgba(225, 29, 72, 0.38));
+  filter: drop-shadow(0 0 7px rgba(251, 191, 36, 0.28));
 }
 
 .deadpool-egg-badge {
@@ -1377,8 +1375,8 @@ body {
   z-index: 1;
   padding: 2px 5px;
   color: #fff;
-  background: var(--crimson-dark);
-  border: 1px solid var(--gold);
+  background: #18243a;
+  border: 2px solid var(--gold);
   font: 900 8px monospace;
   letter-spacing: 0.08em;
   white-space: nowrap;
@@ -1388,10 +1386,10 @@ body {
 .deadpool-egg-speech {
   position: relative;
   min-width: 0;
-  min-height: 104px;
+  min-height: 116px;
   display: flex;
   align-items: center;
-  padding: 10px 11px;
+  padding: 13px 15px;
   background: #fffdf2;
   border: 3px solid #111827;
   box-shadow: 3px 3px 0 #facc15, 0 0 10px rgba(251, 191, 36, 0.18);
@@ -1414,7 +1412,7 @@ body {
 .deadpool-egg-trophy {
   position: absolute;
   right: -7px;
-  top: 42%;
+  top: 45%;
   display: grid;
   width: 21px;
   height: 21px;
@@ -1489,19 +1487,19 @@ body {
   }
 
   .deadpool-egg {
-    grid-template-columns: 48px minmax(0, 1fr);
-    min-height: 120px;
+    grid-template-columns: 72px minmax(0, 1fr);
+    min-height: 136px;
     gap: 8px;
   }
 
   .deadpool-egg-host {
-    height: 110px;
-    max-width: 40px;
+    height: 120px;
+    max-width: 68px;
   }
 
   .deadpool-egg-speech {
-    min-height: 100px;
-    padding: 8px;
+    min-height: 112px;
+    padding: 10px;
   }
 
   .deadpool-egg-quote {

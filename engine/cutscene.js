@@ -21,7 +21,7 @@ const PLANETS = [
   { id: 'ice', x: 0.88, y: 0.2, size: 30, color: '#38bdf8' },
   { id: 'earth', x: 0.18, y: 0.72, size: 33, color: '#22c55e' },
   { id: 'ringed', x: 0.76, y: 0.76, size: 38, color: '#f59e0b' },
-  { id: 'crimson', x: 0.53, y: 0.16, size: 26, color: '#ef4444' },
+  { id: 'crimson', x: 0.82, y: 0.13, size: 26, color: '#ef4444' },
   { id: 'desert', x: 0.39, y: 0.82, size: 28, color: '#eab308' },
   { id: 'namek_planet', x: 0.94, y: 0.54, size: 26, color: '#14b8a6' },
   { id: 'gamma_planet', x: 0.06, y: 0.52, size: 27, color: '#4ade80' },
@@ -582,7 +582,7 @@ export class CutsceneEngine {
     ctx.font = 'bold 7px monospace';
     ctx.textAlign = 'right';
     ctx.fillStyle = '#d1fae5';
-    ctx.fillText('PULAR [ESPAÇO / ENTER / ESC] • CLIQUE', w - 9, Math.max(10, barHeight - 4));
+    ctx.fillText('PULAR [ESPAÇO / ENTER / ESC] • CLIQUE', w - 72, Math.max(10, barHeight - 4));
   }
 
   render(ctx, w, h) {

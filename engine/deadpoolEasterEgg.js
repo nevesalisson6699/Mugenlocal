@@ -107,6 +107,14 @@ const RIVALRY_LINES = {
     hulk: 'a régua de impacto quebrou no primeiro teste.',
     saitama: 'até o Hulk pediu para contar esse golpe de novo.',
   },
+  'goku|spiderman': {
+    goku: 'o sentido-aranha não previu mais um treino do Goku.',
+    spiderman: 'o sentido-aranha avisou: hoje o Goku ficou sem teia.',
+  },
+  'kratos|mario': {
+    kratos: 'o encanador encontrou o chefe final sem power-up.',
+    mario: 'a estrela de invencibilidade não apareceu contra Kratos.',
+  },
 };
 
 const DRAW_LINES = [
@@ -125,41 +133,50 @@ const FOURTH_WALL_LINES = [
 
 const EVENT_LINES = {
   supers: (count) => [
-    `Contei ${count} especiais nesta luta. Esse botão P merece hora extra.`,
-    `${count} especiais! Até o meu troféu está com a barra de energia vazia.`,
+    `Contei ${count} especiais. O botão P pediu férias depois da luta.`,
+    `${count} especiais! Até a arena precisa de uma pausa para recarregar.`,
+    `Foram ${count} especiais; alguém avisa o controle que ele sobreviveu.`,
+    `${count} especiais no placar. Vou cobrar ingresso por cada explosão.`,
   ],
   close: [
     'Vitória no fio da navalha: até o placar esperou o último pixel.',
     '2–1 e coração acelerado. Eu quase chamei um árbitro de pixels.',
+    'Virada no último round! O replay vai precisar de câmera lenta.',
+    'Dois a um: os dois lutaram, mas só um ficou com o troféu.',
   ],
   stomp: [
     '2–0 e com quase toda a vida: isso foi luta ou demonstração?',
     'Dois rounds limpos e 75% de vida sobrando. Alguém confere o replay.',
+    'Vitória por 2–0 com a barra quase cheia. Isso foi um tutorial?',
+    'Dois rounds, nenhum susto. O adversário quer outra tentativa?',
   ],
   combo: (count) => [
     `${count} hits no combo! Pedi um intervalo para o contador.`,
     `Combo de ${count} golpes: meu balão de fala ficou sem fôlego.`,
+    `${count} golpes encaixados. Até o botão de defesa ficou impressionado.`,
   ],
   fast: [
     'Essa luta-relâmpago acabou antes de eu terminar a entrada triunfal.',
     'KO em menos de 35 segundos. Nem deu tempo de vender pipoca.',
+    'Essa luta foi tão rápida que a música ainda estava no primeiro refrão.',
   ],
   long: [
     'Essa luta durou tanto que o troféu pediu para sentar.',
     'Mais de três minutos de combate. Vou cobrar hora extra do cronômetro.',
+    'Três minutos de trocação: alguém traz água para os lutadores e para mim.',
   ],
 };
 
 const CPU_LINES = {
   win: {
-    easy: 'a CPU Fácil vai pedir revanche no modo treino.',
-    normal: 'a CPU Normal não entregou nada de graça.',
-    hard: 'vencer no Difícil merece replay em câmera lenta.',
+    easy: ['a CPU Fácil vai pedir revanche no modo treino.', 'vitória no Fácil; hoje o treino rendeu.'],
+    normal: ['a CPU Normal não entregou nada de graça.', 'a CPU Normal leu o ritmo, mas o P1 leu melhor.'],
+    hard: ['vencer no Difícil merece replay em câmera lenta.', 'a CPU Difícil já está pedindo revanche.'],
   },
   loss: {
-    easy: 'a CPU Fácil quer conversar sobre os comandos básicos.',
-    normal: 'a CPU Normal leu o ritmo e cobrou cada erro.',
-    hard: 'a CPU Difícil está pedindo contrato de chefe final.',
+    easy: ['a CPU Fácil quer conversar sobre os comandos básicos.', 'até a CPU Fácil levou essa; hora do treino.'],
+    normal: ['a CPU Normal leu o ritmo e cobrou cada erro.', 'a CPU Normal venceu sem precisar de truques.'],
+    hard: ['a CPU Difícil está pedindo contrato de chefe final.', 'a CPU Difícil quer saber se tem mais rounds.'],
   },
 };
 
@@ -169,9 +186,8 @@ export const DEADPOOL_JOKE_COUNT =
   Object.values(RIVALRY_LINES).reduce((count, lines) => count + Object.keys(lines).length, 0) +
   DRAW_LINES.length +
   FOURTH_WALL_LINES.length +
-  Object.values(EVENT_LINES).reduce((count, lines) => count + (Array.isArray(lines) ? lines.length : 2), 0) +
-  Object.values(CPU_LINES).reduce((count, lines) => count + Object.keys(lines).length, 0) +
-  2;
+  Object.values(EVENT_LINES).reduce((count, lines) => count + (Array.isArray(lines) ? lines.length : lines(4).length), 0) +
+  Object.values(CPU_LINES).reduce((count, levels) => count + Object.values(levels).reduce((sum, lines) => sum + lines.length, 0), 0);
 
 function getId(fighter) {
   return fighter && (fighter.id || fighter.def?.id);
@@ -209,6 +225,7 @@ function getEventQuotes(stats) {
     winnerRounds,
     loserRounds,
     totalSupers = 0,
+    totalDamage = 0,
     winnerSupers = 0,
     maxCombo = 0,
     matchDurationSec = 0,
@@ -216,68 +233,88 @@ function getEventQuotes(stats) {
     difficulty = 'normal',
     p1Won,
   } = stats;
-  if (totalSupers >= 4 || winnerSupers >= 3) {
-    return EVENT_LINES.supers(Math.max(totalSupers, winnerSupers));
-  }
+  const quotes = [];
+  if (totalSupers >= 4 || winnerSupers >= 3) quotes.push(...EVENT_LINES.supers(Math.max(totalSupers, winnerSupers)));
   if (!draw && ((winnerRounds === 2 && loserRounds === 1) || (winnerHpPct != null && winnerHpPct <= 20))) {
-    return EVENT_LINES.close;
+    quotes.push(...EVENT_LINES.close);
   }
   if (!draw && winnerRounds === 2 && loserRounds === 0 && winnerHpPct >= 75) {
-    return EVENT_LINES.stomp;
+    quotes.push(...EVENT_LINES.stomp);
   }
-  if (maxCombo >= 5) return EVENT_LINES.combo(maxCombo);
-  if (matchDurationSec > 0 && matchDurationSec < 35) return EVENT_LINES.fast;
-  if (matchDurationSec >= 180) return EVENT_LINES.long;
+  if (maxCombo >= 5) quotes.push(...EVENT_LINES.combo(maxCombo));
+  if (matchDurationSec > 0 && matchDurationSec < 35) quotes.push(...EVENT_LINES.fast);
+  if (matchDurationSec >= 180) quotes.push(...EVENT_LINES.long);
   if (mode === '1P' && typeof p1Won === 'boolean' && !draw) {
     const level = ['easy', 'normal', 'hard'].includes(String(difficulty).toLowerCase())
       ? String(difficulty).toLowerCase()
       : 'normal';
-    const cpuLine = CPU_LINES[p1Won ? 'win' : 'loss'][level];
+    const cpuLines = CPU_LINES[p1Won ? 'win' : 'loss'][level];
     const levelName = { easy: 'Fácil', normal: 'Normal', hard: 'Difícil' }[level];
-    return p1Won
-      ? [
-          `${getName(winner)} venceu ${getName(loser)} contra a CPU no ${levelName}: ${cpuLine}`,
-          `P1 venceu no ${levelName}; ${cpuLine}`,
-        ]
-      : [
-          `${getName(winner)} (CPU ${levelName}) venceu ${getName(loser)}: ${cpuLine}`,
-          `A CPU levou a vitória no ${levelName}; ${cpuLine}`,
-        ];
+    quotes.push(...cpuLines.map((cpuLine) => (
+      p1Won
+        ? `${getName(winner)} venceu ${getName(loser)} contra a CPU no ${levelName}: ${cpuLine}`
+        : `${getName(winner)} (CPU ${levelName}) venceu ${getName(loser)}: ${cpuLine}`
+    )));
   }
-  return null;
+  if (quotes.length === 0 && matchDurationSec > 0) {
+    quotes.push(
+      `${Math.round(matchDurationSec)} segundos de luta e ${Math.round(totalDamage)} de dano. O placar anotou tudo.`,
+      `${totalSupers} especiais em ${Math.round(matchDurationSec)} segundos: estatística oficial do meu troféu.`,
+    );
+  }
+  return [...new Set(quotes)];
 }
 
-function selectQuote(stats, lastQuote) {
-  const eventQuotes = getEventQuotes(stats);
-  if (eventQuotes) return pick(eventQuotes.filter((line) => line !== lastQuote).length
-    ? eventQuotes.filter((line) => line !== lastQuote)
-    : eventQuotes);
+function getMatchupQuotes(stats) {
   if (stats.draw) {
-    const drawQuotes = DRAW_LINES.filter((line) => line !== lastQuote);
-    return pick(drawQuotes.length ? drawQuotes : DRAW_LINES);
+    const fighterA = stats.fighterA;
+    const fighterB = stats.fighterB;
+    return [
+      ...DRAW_LINES,
+      `${getName(fighterA)} e ${getName(fighterB)} empataram; eu fiquei com o troféu e com a última palavra.`,
+      `Empate entre ${getName(fighterA)} e ${getName(fighterB)}. A revanche já está no calendário.`,
+    ];
   }
+  if (!stats.winner || !stats.loser) return [];
 
+  const winnerName = getName(stats.winner);
+  const loserName = getName(stats.loser);
+  const winnerFlavor = WINNER_LINES[getId(stats.winner)];
+  const loserFlavor = LOSER_LINES[getId(stats.loser)];
   const rivalry = rivalryLine(stats.winner, stats.loser);
-  if (rivalry && rivalry !== lastQuote) return rivalry;
+  return [...new Set([
+    rivalry,
+    winnerFlavor && `${winnerName} venceu ${loserName}; ${winnerFlavor}`,
+    loserFlavor && `${winnerName} venceu ${loserName}; ${loserFlavor}`,
+    `${winnerName} levou a luta contra ${loserName}. O troféu está comigo.`,
+  ].filter(Boolean))];
+}
 
-  const winnerId = getId(stats.winner);
-  const loserId = getId(stats.loser);
-  const resultQuotes = [WINNER_LINES[winnerId], LOSER_LINES[loserId]]
-    .filter(Boolean)
-    .map((flavor) => `${getName(stats.winner)} venceu ${getName(stats.loser)}; ${flavor}`);
-  if (!rivalry && Math.random() < 0.1) {
-    const wallQuotes = FOURTH_WALL_LINES.filter((line) => line !== lastQuote);
-    if (wallQuotes.length) return pick(wallQuotes);
-  }
-  const choices = [...(rivalry ? [rivalry] : []), ...resultQuotes].filter((line) => line !== lastQuote);
-  if (choices.length) return pick(choices);
-  return `${getName(stats.winner)} venceu ${getName(stats.loser)}. O troféu está comigo.`;
+function selectQuote(stats, recentQuotes) {
+  const recent = new Set(recentQuotes);
+  const groups = [
+    { weight: 55, quotes: getMatchupQuotes(stats) },
+    { weight: 30, quotes: getEventQuotes(stats) },
+    { weight: 15, quotes: FOURTH_WALL_LINES },
+  ].map((group) => ({
+    weight: group.weight,
+    quotes: group.quotes.filter((line) => !recent.has(line)),
+  })).filter((group) => group.quotes.length > 0);
+
+  if (groups.length === 0) return 'Essa revanche merece uma fala nova. Até eu tenho limites de repetição.';
+  const totalWeight = groups.reduce((sum, group) => sum + group.weight, 0);
+  let choice = Math.random() * totalWeight;
+  const selected = groups.find((group) => {
+    choice -= group.weight;
+    return choice < 0;
+  }) || groups[groups.length - 1];
+  return pick(selected.quotes);
 }
 
 export class DeadpoolEasterEgg {
   constructor(audio = null) {
     this.audio = audio;
-    this.lastQuote = '';
+    this.quoteHistory = [];
     this.hostUrl = '';
     this.portraitUrl = '';
     this.image = null;
@@ -380,8 +417,9 @@ export class DeadpoolEasterEgg {
       difficulty,
       p1Won,
     };
-    const quote = selectQuote(stats, this.lastQuote);
-    this.lastQuote = quote;
+    const quote = selectQuote(stats, this.quoteHistory);
+    this.quoteHistory.push(quote);
+    if (this.quoteHistory.length > 6) this.quoteHistory.shift();
     if (this.typeTimer) clearInterval(this.typeTimer);
     this.bubble.textContent = '';
     this.panel.classList.remove('is-visible');

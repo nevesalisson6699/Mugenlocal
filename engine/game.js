@@ -277,21 +277,35 @@ export class BattleEngine {
 
   _resolveRoundWinner() {
     let winner = null;
+    const setEndState = (fighter, state) => {
+      fighter.state = state;
+      fighter.stateFrame = 0;
+      fighter.currentMove = null;
+      fighter.currentMoveKey = null;
+      fighter.currentMoveIsAntiAir = false;
+      fighter.moveHasHit = false;
+      fighter.stunFrames = 0;
+      fighter.chargeTimer = 0;
+      fighter.isManualBlock = false;
+    };
+
     if (this.f1.hp > this.f2.hp) {
       winner = this.f1;
       this.f1.roundsWon += 1;
-      this.f1.state = STATE.VICTORY;
-      this.f2.state = STATE.DEFEAT;
+      setEndState(this.f1, STATE.VICTORY);
+      setEndState(this.f2, STATE.KO);
     } else if (this.f2.hp > this.f1.hp) {
       winner = this.f2;
       this.f2.roundsWon += 1;
-      this.f2.state = STATE.VICTORY;
-      this.f1.state = STATE.DEFEAT;
+      setEndState(this.f2, STATE.VICTORY);
+      setEndState(this.f1, STATE.KO);
     } else {
       // Double KO / Draw -> both get a point unless at match point
       this.f1.roundsWon = Math.min(ROUNDS_TO_WIN - 1, this.f1.roundsWon + 1);
       this.f2.roundsWon = Math.min(ROUNDS_TO_WIN - 1, this.f2.roundsWon + 1);
       this.matchWasDraw = true;
+      if (this.f1.hp <= 0) setEndState(this.f1, STATE.KO);
+      if (this.f2.hp <= 0) setEndState(this.f2, STATE.KO);
     }
 
     this.matchState = 'ROUND_END';
@@ -632,7 +646,7 @@ export class BattleEngine {
     }
 
     // Label
-    ctx.font = 'bold 8px monospace';
+    ctx.font = 'bold 7px monospace';
     ctx.textAlign = rightAligned ? 'right' : 'left';
     let txt;
     if (full) {
@@ -644,12 +658,14 @@ export class BattleEngine {
     } else {
       txt = `SP ${Math.floor(fighter.superMeter)}%`;
     }
-    const tx = rightAligned ? x + w - 5 : x + 5;
-    ctx.fillStyle = '#050810';
-    ctx.fillText(txt, tx + 1, y + h - 3);
+    const tx = rightAligned ? x + w - 7 : x + 7;
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#050810';
+    ctx.lineJoin = 'round';
+    ctx.strokeText(txt, tx, y + h - 4, w - 14);
     ctx.globalAlpha = full ? 0.78 + pulse * 0.22 : 1;
-    ctx.fillStyle = full ? '#fef08a' : (charging ? '#e0f2fe' : '#f8fafc');
-    ctx.fillText(txt, tx, y + h - 4);
+    ctx.fillStyle = full ? '#3b2f09' : (charging ? '#e0f2fe' : '#f8fafc');
+    ctx.fillText(txt, tx, y + h - 4, w - 14);
     ctx.globalAlpha = 1;
   }
 

@@ -30,6 +30,7 @@ const STATE_TO_ANIM = {
   HITSTUN: 'hit',
   KNOCKDOWN: 'ko',
   GETUP: 'ko',
+  KO: 'ko',
   DEFEAT: 'ko',
 };
 
@@ -95,11 +96,41 @@ const STATE_TO_MOTION_TRACK = {
   HITSTUN: 'hit',
   KNOCKDOWN: 'ko',
   GETUP: 'ko',
+  KO: 'ko',
   DEFEAT: 'ko',
 };
 
 export function mapStateToAnim(state) {
   return STATE_TO_ANIM[state] || 'idle';
+}
+
+function getSheetGrid(meta, image, anim = null) {
+  const grid = Array.isArray(meta.grid) && meta.grid.length === 2 ? meta.grid : null;
+  if (grid && grid.every((value) => Number.isInteger(value) && value > 0)) return grid;
+
+  const cols = Number.isInteger(meta.cols) && meta.cols > 0 ? meta.cols : 0;
+  const rows = Number.isInteger(meta.rows) && meta.rows > 0 ? meta.rows : 0;
+  if (cols && rows) return [cols, rows];
+
+  const frameW = Number(meta.frameW) || 0;
+  const frameH = Number(meta.frameH) || 0;
+  if (!Array.isArray(anim?.frames) || frameW <= 0 || !image?.naturalWidth) return null;
+
+  const inferredCols = Math.floor(image.naturalWidth / frameW);
+  if (inferredCols <= 1) return null;
+  const imageRows = frameH > 0 && image.naturalHeight
+    ? Math.floor(image.naturalHeight / frameH)
+    : 0;
+  const maxFrame = anim.frames.reduce((max, frame) => (
+    Number.isInteger(frame) && frame >= 0 ? Math.max(max, frame) : max
+  ), 0);
+  return [inferredCols, Math.max(1, imageRows, Math.ceil((maxFrame + 1) / inferredCols))];
+}
+
+function getTargetDrawScale(frameH, requestedScale, scaleMult = 1, targetHeight = 140) {
+  const desiredHeight = Math.max(125, Math.min(155, Number(targetHeight) || 140));
+  const metaScale = requestedScale * scaleMult;
+  return Math.min(Math.max(metaScale, desiredHeight / Math.max(1, frameH)), 155 / Math.max(1, frameH));
 }
 
 export class SpriteLoader {
@@ -313,10 +344,12 @@ export class SpriteLoader {
     return Boolean(rec && rec.ready);
   }
 
-  getDrawMetrics(fighterId) {
+  getDrawMetrics(fighterId, targetHeight = 140) {
     const rec = this.sheets.get(fighterId);
     if (!rec || !rec.ready || !rec.meta) return null;
-    const grid = Array.isArray(rec.meta.grid) && rec.meta.grid.length === 2 ? rec.meta.grid : null;
+    const firstArrayAnim = Object.values(rec.meta.animations || {})
+      .find((anim) => Array.isArray(anim?.frames));
+    const grid = getSheetGrid(rec.meta, rec.image, firstArrayAnim);
     const frameW = grid
       ? Math.floor(rec.image.naturalWidth / Math.max(1, grid[0]))
       : (rec.meta.frameW || 64);
@@ -324,7 +357,7 @@ export class SpriteLoader {
       ? Math.floor(rec.image.naturalHeight / Math.max(1, grid[1]))
       : (rec.meta.frameH || 64);
     const scale = Number.isFinite(rec.meta.scale) && rec.meta.scale > 0 ? rec.meta.scale : 2.4;
-    const drawScale = Math.min(scale, 176 / Math.max(1, frameH));
+    const drawScale = getTargetDrawScale(frameH, scale, 1, targetHeight);
     return {
       width: frameW * drawScale,
       height: frameH * drawScale,
@@ -361,17 +394,9 @@ export class SpriteLoader {
       landingSquash = 0,
       auraColor = '#38bdf8',
       blockFlashFrames = 0,
+      targetHeight = 140,
     } = opts;
     const meta = rec.meta;
-    const grid = Array.isArray(meta.grid) && meta.grid.length === 2 ? meta.grid : null;
-    const cols = grid ? Math.max(1, grid[0]) : 0;
-    const rows = grid ? Math.max(1, grid[1]) : 0;
-    const fw = grid && rec.image.naturalWidth ? Math.floor(rec.image.naturalWidth / cols) : (meta.frameW || 64);
-    const fh = grid && rec.image.naturalHeight ? Math.floor(rec.image.naturalHeight / rows) : (meta.frameH || 64);
-    const anchorY = typeof meta.anchorY === 'number' ? meta.anchorY : fh;
-    const requestedScale = Number.isFinite(meta.scale) && meta.scale > 0 ? meta.scale : 2.4;
-    const drawScale = Math.min(requestedScale * scaleMult, 176 / Math.max(1, fh));
-
     const desiredKey = mapStateToAnim(state);
     const anims = meta.animations || {};
     const fallbacks = {
@@ -387,8 +412,15 @@ export class SpriteLoader {
         ? fallbacks[desiredKey]
         : 'idle';
     const anim = anims[resolvedKey] || { row: 0, frames: 1, fps: 8, loop: true };
-
     const frameList = Array.isArray(anim.frames) ? anim.frames : null;
+    const grid = getSheetGrid(meta, rec.image, anim);
+    const cols = grid ? Math.max(1, grid[0]) : 0;
+    const rows = grid ? Math.max(1, grid[1]) : 0;
+    const fw = grid && rec.image.naturalWidth ? Math.floor(rec.image.naturalWidth / cols) : (meta.frameW || 64);
+    const fh = grid && rec.image.naturalHeight ? Math.floor(rec.image.naturalHeight / rows) : (meta.frameH || 64);
+    const anchorY = typeof meta.anchorY === 'number' ? meta.anchorY : fh;
+    const requestedScale = Number.isFinite(meta.scale) && meta.scale > 0 ? meta.scale : 2.4;
+    const drawScale = getTargetDrawScale(fh, requestedScale, scaleMult, targetHeight);
     const count = frameList ? Math.max(1, frameList.length) : Math.max(1, anim.frames || 1);
     const fps = anim.fps || 8;
     const isLoop = anim.loop !== false;
@@ -417,12 +449,15 @@ export class SpriteLoader {
 
     let sx;
     let sy;
-    if (grid && frameList) {
-      const cellIdx = frameList[frameIndex] || 0;
+    if (grid) {
+      const linearIndex = frameList
+        ? Number(frameList[frameIndex]) || 0
+        : Math.max(0, Number(anim.row) || 0) * cols + frameIndex;
+      const cellIdx = Math.max(0, Math.min(cols * rows - 1, linearIndex));
       sx = (cellIdx % cols) * fw;
       sy = Math.floor(cellIdx / cols) * fh;
     } else {
-      sx = frameIndex * fw;
+      sx = (frameList ? Number(frameList[frameIndex]) || 0 : frameIndex) * fw;
       sy = (anim.row || 0) * fh;
     }
     const dw = Math.round(fw * drawScale);
@@ -702,6 +737,7 @@ export class SpriteLoader {
         break;
       }
       case 'KNOCKDOWN':
+      case 'KO':
       case 'DEFEAT': {
         if (!grounded && state === 'KNOCKDOWN') {
           rot = -Math.min(4.8, stateFrame * 0.24);

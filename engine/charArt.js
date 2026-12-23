@@ -151,6 +151,7 @@ function mapPose(state, animTime) {
       return 'hit';
     case 'KNOCKDOWN':
     case 'GETUP':
+    case 'KO':
     case 'DEFEAT':
       return 'ko';
     case 'VICTORY':
@@ -482,22 +483,23 @@ export function drawCharacterArt(ctx, def, poseCtx = {}) {
   ctx.scale(facing, 1);
   drawPixelCanvasTinted(ctx, sprite, 0, 0, sprite.width, sprite.height, dx, dy, dw, dh, tintColor);
 
-  // Stepped pixel smear arcs on attacks
+  // Soft circular sparks on attacks
   if (!tintColor && (state === 'ATTACK_LIGHT' || state === 'ATTACK_HEAVY' || state === 'ATTACK_AIR')) {
     const col = state === 'ATTACK_LIGHT' ? def.accentColor : def.auraColor;
     const baseY = state === 'ATTACK_AIR' ? -52 : -82;
-    ctx.fillStyle = col;
-    ctx.globalAlpha = 0.85;
     for (let i = 0; i < 6; i++) {
       const a = -0.8 + i * 0.28;
       const rx = Math.round(24 + Math.cos(a) * (state === 'ATTACK_LIGHT' ? 38 : 54));
       const ry = Math.round(baseY + Math.sin(a) * (state === 'ATTACK_LIGHT' ? 28 : 40));
-      ctx.fillRect(rx, ry, 8, 8);
-      if (i >= 2 && i <= 4) {
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(rx + 2, ry + 2, 4, 4);
-        ctx.fillStyle = col;
-      }
+      const radius = i >= 2 && i <= 4 ? 4.5 : 3.2;
+      const spark = ctx.createRadialGradient(rx, ry, 0, rx, ry, radius);
+      spark.addColorStop(0, '#ffffff');
+      spark.addColorStop(0.35, col);
+      spark.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = spark;
+      ctx.beginPath();
+      ctx.arc(rx, ry, radius, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
   ctx.restore();
@@ -508,40 +510,54 @@ export function drawCharacterArt(ctx, def, poseCtx = {}) {
  */
 export function drawKamehamehaCharge(ctx, x, y, r, time) {
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  const b = Math.max(4, Math.round(r * 0.4));
-  const pulse = Math.floor(time * 24) % 2;
-  ctx.fillStyle = '#1d4ed8';
-  ctx.fillRect(x - b * 3, y - b * 3, b * 6, b * 6);
-  ctx.fillStyle = '#38bdf8';
-  ctx.fillRect(x - b * (2 + pulse * 0.5), y - b * 2, b * (4 + pulse), b * 4);
-  ctx.fillStyle = '#e0f2fe';
-  ctx.fillRect(x - b, y - b, b * 2, b * 2);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(x - b * 0.5, y - b * 0.5, b, b);
+  const radius = r * (0.82 + 0.08 * Math.sin(time * 26));
+  const glow = ctx.createRadialGradient(x, y, 0, x, y, radius * 1.65);
+  glow.addColorStop(0, '#ffffff');
+  glow.addColorStop(0.24, '#e0f2fe');
+  glow.addColorStop(0.58, 'rgba(56, 189, 248, 0.78)');
+  glow.addColorStop(1, 'rgba(29, 78, 216, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x, y, radius * 1.65, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.globalAlpha = 0.7;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(x, y, radius * 1.18, radius * 0.48, time * 5, 0, Math.PI * 2);
+  ctx.stroke();
   ctx.restore();
 }
 
 /**
- * Orbe Rasengan pixel art giratório
+ * Orbe Rasengan radial com espirais translúcidas.
  */
 export function drawRasenganOrb(ctx, x, y, r, time) {
   ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  const b = Math.max(4, Math.round(r * 0.36));
-  const f = Math.floor(time * 20) % 4;
-  ctx.fillStyle = '#0284c7';
-  ctx.fillRect(x - b * 3, y - b * 2, b * 6, b * 4);
-  ctx.fillRect(x - b * 2, y - b * 3, b * 4, b * 6);
-  ctx.fillStyle = '#38bdf8';
-  ctx.fillRect(x - b * 2, y - b * 2, b * 4, b * 4);
-  ctx.fillStyle = '#e0f2fe';
-  const offsets = [[1, -1], [1, 1], [-1, 1], [-1, -1]];
-  const [ox, oy] = offsets[f];
-  ctx.fillRect(x + ox * b, y + oy * b, b, b);
-  ctx.fillRect(x - ox * b, y - oy * b, b, b);
+  const radius = r * (0.9 + 0.08 * Math.sin(time * 19));
+  const glow = ctx.createRadialGradient(x - radius * 0.2, y - radius * 0.2, 1, x, y, radius * 1.6);
+  glow.addColorStop(0, '#ffffff');
+  glow.addColorStop(0.3, '#e0f2fe');
+  glow.addColorStop(0.62, 'rgba(34, 211, 238, 0.82)');
+  glow.addColorStop(1, 'rgba(2, 132, 199, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x, y, radius * 1.6, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(x - b, y - b, b * 2, b * 2);
+  ctx.beginPath();
+  ctx.arc(x, y, radius * 0.38, 0, Math.PI * 2);
+  ctx.fill();
+  for (let i = 0; i < 2; i++) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, radius * (1.05 + i * 0.26), radius * (0.42 + i * 0.12),
+      time * (i ? -4 : 5) + i * 0.8, -0.55, Math.PI * 1.55);
+    ctx.strokeStyle = i ? 'rgba(186, 230, 253, 0.86)' : 'rgba(34, 211, 238, 0.92)';
+    ctx.lineWidth = i ? 1.3 : 1.8;
+    ctx.stroke();
+  }
   ctx.restore();
 }
 

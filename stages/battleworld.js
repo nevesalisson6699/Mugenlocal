@@ -158,7 +158,8 @@ export class BattleworldStage {
 
     const haloRadius = reacting ? 58 + reactP * 12 : 46 + breath;
     const auraGrad = ctx.createRadialGradient(ox, oy - 32, 2, ox, oy - 32, haloRadius);
-    auraGrad.addColorStop(0, reacting ? 'rgba(134, 239, 172, 0.48)' : 'rgba(74, 222, 128, 0.28)');
+    const idleAuraAlpha = 0.28 + this.lightningAlpha * 0.16;
+    auraGrad.addColorStop(0, reacting ? 'rgba(134, 239, 172, 0.48)' : `rgba(74, 222, 128, ${idleAuraAlpha})`);
     auraGrad.addColorStop(0.55, 'rgba(22, 163, 74, 0.12)');
     auraGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = auraGrad;
@@ -328,23 +329,6 @@ export class BattleworldStage {
       ctx.drawImage(img, dx, dy, dw, dh);
     }
     ctx.globalAlpha = 1;
-
-    // Periodic emerald pixel lightning bolt
-    if (this.lightningAlpha > 0.12) {
-      ctx.fillStyle = 'rgba(74, 222, 128, 0.16)';
-      ctx.fillRect(0, 0, viewW, viewH);
-      const lx = Math.round(256 - camOffsetPx * 0.18);
-      ctx.fillStyle = '#4ade80';
-      ctx.fillRect(lx, 0, 4, 48);
-      ctx.fillRect(lx - 10, 44, 14, 4);
-      ctx.fillRect(lx - 10, 44, 4, 46);
-      ctx.fillRect(lx - 10, 86, 18, 4);
-      ctx.fillRect(lx + 4, 86, 4, 52);
-      ctx.fillStyle = '#ecfdf5';
-      ctx.fillRect(lx + 1, 0, 2, 46);
-      ctx.fillRect(lx - 9, 46, 2, 42);
-      ctx.fillRect(lx + 5, 88, 2, 48);
-    }
 
     // 3. Distant floating pixel islands
     const islandShift = Math.round(-camOffsetPx * 0.2);

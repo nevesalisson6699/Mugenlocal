@@ -11,6 +11,13 @@ function rectsOverlap(a, b) {
   return a && b && a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
+function colorWithOpacity(color, opacity) {
+  const match = /^#([\da-f]{6})$/i.exec(color);
+  if (!match) return `rgba(74, 222, 128, ${opacity})`;
+  const value = Number.parseInt(match[1], 16);
+  return `rgba(${value >> 16}, ${(value >> 8) & 255}, ${value & 255}, ${opacity})`;
+}
+
 function getBalancedDamage(attacker, move, isProjectile) {
   const moveKey = attacker.currentMoveKey;
   const isSuperMove =
@@ -150,15 +157,16 @@ export class CombatSystem {
 
   spawnBeam(owner, move) {
     const origin = this._getCastPoint(owner);
+    const activeTime = Math.max(0.9, ((move.active || 24) / 60) + 0.24);
     this.beams.push({
       owner,
       x: origin.x,
       y: origin.y,
       dir: owner.facing,
       length: 1450,
-      height: 88,
-      life: 0.9,
-      maxLife: 0.9,
+      height: 116,
+      life: activeTime,
+      maxLife: activeTime,
       color: move.beamColor || '#38bdf8',
       coreColor: move.beamCore || '#fef9c3',
       move,
@@ -169,7 +177,8 @@ export class CombatSystem {
   }
 
   _getCastPoint(owner) {
-    const metrics = spriteLoader.getDrawMetrics(owner.def.id);
+    const targetHeight = Math.max(125, Math.min(155, Math.round(owner.def.attributes.height * 1.08)));
+    const metrics = spriteLoader.getDrawMetrics(owner.def.id, targetHeight);
     const width = metrics ? metrics.width : owner.def.attributes.width;
     const height = metrics ? metrics.height : owner.def.attributes.height;
     return {
@@ -178,7 +187,7 @@ export class CombatSystem {
     };
   }
 
-  spawnShockwave(owner, move) {
+  spawnShockwave(owner, move, visualOnly = false) {
     const x = owner.x + owner.facing * 72;
     const y = FLOOR_Y - 6;
     const waveColor = move.shockwaveColor || '#86efac';
@@ -195,8 +204,10 @@ export class CombatSystem {
       life: 0.42,
       maxLife: 0.42,
       hasHit: false,
+      visualOnly,
       move,
     });
+    this._spawnShockwaveSparks(x, y - 10, waveColor, 12);
     if (this.stage) {
       this.stage.spawnDust(x - 24, FLOOR_Y, -1, 10, `${waveColor}aa`);
       this.stage.spawnDust(x + 24, FLOOR_Y, 1, 10, `${waveColor}aa`);
@@ -290,6 +301,7 @@ export class CombatSystem {
 
   triggerSeismicSlam(owner, move, stage) {
     this.shakeAmount = Math.max(this.shakeAmount, 22);
+    this.spawnShockwave(owner, move, true);
     if (stage) {
       stage.addImpactMark(owner.x, 1.8);
       stage.spawnDust(owner.x, FLOOR_Y, -1, 18, '#94a3b8cc');
@@ -324,6 +336,23 @@ export class CombatSystem {
         life: 0.22 + Math.random() * 0.2,
         maxLife: 0.42,
         gravity: 220,
+        color,
+      });
+    }
+  }
+
+  _spawnShockwaveSparks(x, y, color, count = 12) {
+    for (let i = 0; i < count; i++) {
+      const maxLife = 0.3 + Math.random() * 0.2;
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 70,
+        y,
+        vx: (Math.random() - 0.5) * 180,
+        vy: -200 - Math.random() * 300,
+        size: 5 + Math.random() * 5,
+        life: maxLife,
+        maxLife,
+        gravity: 420,
         color,
       });
     }
@@ -675,7 +704,7 @@ export class CombatSystem {
 
       const target = sw.owner === f1 ? f2 : f1;
       const targetIn = target === f1 ? p1Input : p2Input;
-      if (!sw.hasHit) {
+      if (!sw.visualOnly && !sw.hasHit) {
         const dist = Math.hypot(target.x - sw.x, (target.y - 70) - sw.y);
         if (dist <= sw.radius + 32) {
           sw.hasHit = true;
@@ -921,6 +950,7 @@ export class CombatSystem {
       if (c.delay > 0) continue;
       const isShadowClone = c.isShadowClone === true;
       const animTime = performance.now() * 0.001;
+      const targetHeight = Math.max(125, Math.min(155, Math.round(c.def.attributes.height * 1.08)));
       ctx.save();
       if (isShadowClone) {
         const opacity = 0.82 + 0.08 * (0.5 + 0.5 * Math.sin(animTime * 8));
@@ -949,12 +979,13 @@ export class CombatSystem {
         vx: c.facing * 260,
         auraColor: c.def.auraColor,
         superAuraColor: c.def.superAuraColor,
+        targetHeight,
       });
       const drewIdle = !drewExt && spriteLoader.drawIdleSprite(ctx, c.def.id, cloneState, animTime, 10, {
         facing: c.facing,
         tintColor: c.color,
         tintAlpha: isShadowClone ? 0.12 : 1,
-        targetHeight: Math.round(c.def.attributes.height * 1.08),
+        targetHeight,
         accentColor: c.def.accentColor,
         auraColor: c.def.auraColor,
       });
@@ -1079,6 +1110,16 @@ export class CombatSystem {
       const x = Math.round(sw.x);
       const y = FLOOR_Y - 4;
       ctx.save();
+      ctx.globalAlpha = a * 0.78;
+      const fill = ctx.createRadialGradient(x, y, 0, x, y, r);
+      fill.addColorStop(0, colorWithOpacity(sw.color, 0.2));
+      fill.addColorStop(0.72, colorWithOpacity(sw.color, 0.1));
+      fill.addColorStop(1, colorWithOpacity(sw.color, 0));
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, Math.max(6, r * 0.18), 0, 0, Math.PI * 2);
+      ctx.fillStyle = fill;
+      ctx.fill();
+
       ctx.globalAlpha = a;
       const ring = ctx.createLinearGradient(x - r, y, x + r, y);
       ring.addColorStop(0, 'rgba(255,255,255,0)');
@@ -1094,7 +1135,12 @@ export class CombatSystem {
       ctx.beginPath();
       ctx.ellipse(x, y + 2, r * 0.72, Math.max(3, r * 0.09), 0, 0, Math.PI * 2);
       ctx.strokeStyle = `${sw.coreColor}88`;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = Math.max(2, 4 * a);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(x, y - 1, r * 1.06, Math.max(7, r * 0.2), 0, 0, Math.PI * 2);
+      ctx.strokeStyle = colorWithOpacity(sw.coreColor, a * 0.45);
+      ctx.lineWidth = 1.5;
       ctx.stroke();
       ctx.restore();
     }
