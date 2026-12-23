@@ -826,12 +826,19 @@ export class Fighter {
       spriteLoader.registerInline(this.def);
     }
 
-    // Stepped 16-bit pixel ground shadow
+    // Soft oval shadow shrinks and fades as the fighter rises.
     const heightOffGround = Math.max(0, FLOOR_Y - this.y);
-    const sw = Math.round(this.def.attributes.width * 1.1 * Math.max(0.45, 1 - heightOffGround / 380));
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
-    ctx.fillRect(Math.round(this.x - sw * 0.5), FLOOR_Y - 2, sw, 10);
-    ctx.fillRect(Math.round(this.x - sw * 0.36), FLOOR_Y + 8, Math.round(sw * 0.72), 6);
+    const shadowScale = Math.max(0.28, 1 - heightOffGround / 420);
+    const shadowWidth = this.def.attributes.width * 0.68 * shadowScale;
+    const shadowOpacity = Math.max(0.06, 0.38 * (1 - heightOffGround / 500));
+    const shadow = ctx.createRadialGradient(this.x, FLOOR_Y, 0, this.x, FLOOR_Y, shadowWidth);
+    shadow.addColorStop(0, `rgba(0, 0, 0, ${shadowOpacity})`);
+    shadow.addColorStop(0.7, `rgba(0, 0, 0, ${shadowOpacity * 0.48})`);
+    shadow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = shadow;
+    ctx.beginPath();
+    ctx.ellipse(this.x, FLOOR_Y + 1, shadowWidth, 4.5 * shadowScale, 0, 0, Math.PI * 2);
+    ctx.fill();
 
     // Pixelated afterimage trail
     const targetH = Math.round(this.def.attributes.height * 1.08);
@@ -841,11 +848,9 @@ export class Fighter {
       ctx.translate(Math.round(img.x), Math.round(img.y));
       const drawnExt = spriteLoader.drawSheetFrame(ctx, this.def.id, img.state, this.animTime, 0, {
         facing: img.facing,
-        tintColor: img.color,
       });
       const drawnIdle = !drawnExt && spriteLoader.drawIdleSprite(ctx, this.def.id, img.state, this.animTime, 0, {
         facing: img.facing,
-        tintColor: img.color,
         targetHeight: targetH,
         vy: this.vy,
         accentColor: this.def.accentColor,
@@ -857,7 +862,6 @@ export class Fighter {
           state: img.state,
           animTime: this.animTime,
           facing: img.facing,
-          tintColor: img.color,
           superForm: false,
         });
       }
@@ -955,46 +959,63 @@ export class Fighter {
     const h = Math.round(this.def.attributes.height * 1.18 * power);
     const w = Math.round(this.def.attributes.width * 1.15 * power);
     const t = this.animTime;
-    const frame = Math.floor(t * (isCharging ? 18 : 14));
     ctx.save();
     ctx.translate(Math.round(this.x), Math.round(this.y));
 
-    // Outer translucent pixel column
-    ctx.globalAlpha = isCharging ? 0.48 : 0.42;
-    ctx.fillStyle = color;
-    ctx.fillRect(-Math.round(w * 0.65), -Math.round(h * 0.78), Math.round(w * 1.3), Math.round(h * 0.78));
+    const halo = ctx.createRadialGradient(0, -h * 0.45, w * 0.08, 0, -h * 0.45, Math.max(w, h * 0.6));
+    halo.addColorStop(0, `${color}66`);
+    halo.addColorStop(0.48, `${color}30`);
+    halo.addColorStop(1, `${color}00`);
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.ellipse(0, -h * 0.46, w * 0.72, h * 0.56, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-    // Rising flame spires
-    ctx.globalAlpha = 0.88;
+    ctx.globalAlpha = isCharging ? 0.72 : 0.58;
     for (let i = -3; i <= 3; i++) {
-      const bx = Math.round(i * (w * 0.2));
-      const peak = Math.round(h * (0.65 + 0.35 * ((frame + Math.abs(i) * 3) % 4) / 3));
+      const baseX = i * (w * 0.2);
+      const sway = Math.sin(t * 7 + i * 1.7) * w * 0.07;
+      const peak = h * (0.68 + 0.24 * (0.5 + 0.5 * Math.sin(t * 8 + i * 2.3)));
+      const flameW = Math.max(5, w * (0.11 - Math.abs(i) * 0.009));
+      ctx.beginPath();
+      ctx.moveTo(baseX - flameW, 0);
+      ctx.quadraticCurveTo(baseX - flameW * 1.35 + sway, -peak * 0.48, baseX + sway, -peak);
+      ctx.quadraticCurveTo(baseX + flameW * 1.35 + sway, -peak * 0.48, baseX + flameW, 0);
+      ctx.closePath();
       ctx.fillStyle = color;
-      ctx.fillRect(bx - 6, -peak, 12, peak - 4);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(bx - 2, -peak + 10, 4, Math.max(8, peak - 28));
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(baseX, -peak * 0.12);
+      ctx.quadraticCurveTo(baseX - flameW * 0.3 + sway, -peak * 0.48, baseX + sway * 0.55, -peak * 0.78);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)';
+      ctx.lineWidth = Math.max(1, flameW * 0.16);
+      ctx.stroke();
     }
 
-    // Ground wind ring & rising energy motes while actively charging!
     if (isCharging) {
-      const ringPhase = (t * 3.4) % 1;
-      const rw = Math.round(w * (0.85 + ringPhase * 1.05));
-      ctx.globalAlpha = Math.max(0.15, 0.85 - ringPhase * 0.75);
-      ctx.fillStyle = color;
-      ctx.fillRect(-rw, -10, rw * 2, 6);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(-Math.round(rw * 0.75), -8, Math.round(rw * 1.5), 2);
+      const ringPhase = (t * 1.5) % 1;
+      const ringWidth = w * (0.65 + ringPhase * 0.75);
+      ctx.globalAlpha = Math.max(0.12, 0.48 - ringPhase * 0.34);
+      ctx.beginPath();
+      ctx.ellipse(0, -3, ringWidth, 8 + ringPhase * 4, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
 
-      // Rising square energy particles
-      ctx.globalAlpha = 0.92;
-      for (let m = 0; m < 8; m++) {
-        const rise = ((t * 2.2 + m * 0.13) % 1);
-        const mx = Math.round(Math.sin(m * 2.3 + t * 4) * (w * 0.62));
-        const my = -Math.round(rise * h * 1.15);
-        const ms = m % 2 === 0 ? 6 : 4;
-        ctx.fillStyle = m % 3 === 0 ? '#ffffff' : color;
-        ctx.fillRect(mx - Math.floor(ms / 2), my, ms, ms);
-      }
+    }
+
+    ctx.globalAlpha = isCharging ? 0.82 : 0.62;
+    const moteCount = isCharging ? 8 : 5;
+    for (let m = 0; m < moteCount; m++) {
+      const rise = (t * 0.62 + m * 0.13) % 1;
+      const mx = Math.sin(m * 2.3 + t * 2.2) * w * 0.62;
+      const my = -rise * h * 1.1;
+      const radius = m % 3 === 0 ? 2.4 : 1.6;
+      ctx.beginPath();
+      ctx.arc(mx, my, radius, 0, Math.PI * 2);
+      ctx.fillStyle = m % 3 === 0 ? '#ffffff' : color;
+      ctx.fill();
     }
     ctx.restore();
   }

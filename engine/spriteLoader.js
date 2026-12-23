@@ -312,6 +312,26 @@ export class SpriteLoader {
     return Boolean(rec && rec.ready);
   }
 
+  getDrawMetrics(fighterId) {
+    const rec = this.sheets.get(fighterId);
+    if (!rec || !rec.ready || !rec.meta) return null;
+    const grid = Array.isArray(rec.meta.grid) && rec.meta.grid.length === 2 ? rec.meta.grid : null;
+    const frameW = grid
+      ? Math.floor(rec.image.naturalWidth / Math.max(1, grid[0]))
+      : (rec.meta.frameW || 64);
+    const frameH = grid
+      ? Math.floor(rec.image.naturalHeight / Math.max(1, grid[1]))
+      : (rec.meta.frameH || 64);
+    const scale = Number.isFinite(rec.meta.scale) && rec.meta.scale > 0 ? rec.meta.scale : 2.4;
+    const drawScale = Math.min(scale, 176 / Math.max(1, frameH));
+    return {
+      width: frameW * drawScale,
+      height: frameH * drawScale,
+      anchorY: (typeof rec.meta.anchorY === 'number' ? rec.meta.anchorY : frameH) * drawScale,
+      drawScale,
+    };
+  }
+
   hasRegisteredSheet(fighterId) {
     const entry = this.registered.get(fighterId);
     return Boolean(entry && entry.sheet && entry.meta);
@@ -460,35 +480,45 @@ export class SpriteLoader {
 
   _drawGuardShield(ctx, dw, dh, state, blockFlashFrames, animTime, auraColor = '#38bdf8') {
     const flash = blockFlashFrames > 0;
-    const pulse = Math.floor(animTime * 18) % 2 === 0;
     const syTop = state === 'BLOCK_CROUCH' ? -Math.round(dh * 0.68) : -Math.round(dh * 0.88);
     const bh = state === 'BLOCK_CROUCH' ? Math.round(dh * 0.56) : Math.round(dh * 0.72);
-    const bx = Math.round(dw * 0.28);
-    const bw = flash ? 14 : 9;
+    const cx = Math.round(dw * 0.28);
+    const cy = syTop + bh * 0.5;
+    const radius = Math.max(12, bh * 0.62);
+    const pulse = 0.92 + Math.sin(animTime * 16) * 0.08;
+    const shield = ctx.createRadialGradient(cx + radius * 0.35, cy, 2, cx, cy, radius * pulse);
+    shield.addColorStop(0, flash ? 'rgba(255, 255, 255, 0.68)' : 'rgba(125, 211, 252, 0.3)');
+    shield.addColorStop(0.65, flash ? 'rgba(56, 189, 248, 0.42)' : `${auraColor}55`);
+    shield.addColorStop(1, 'rgba(56, 189, 248, 0.02)');
 
-    // Soft translucent backing plate
-    ctx.fillStyle = flash ? 'rgba(255, 255, 255, 0.72)' : 'rgba(56, 189, 248, 0.34)';
-    ctx.fillRect(bx - 4, syTop - 2, bw + 8, bh + 4);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, radius * pulse, -Math.PI * 0.55, Math.PI * 0.55);
+    ctx.closePath();
+    ctx.fillStyle = shield;
+    ctx.fill();
 
-    // Beveled arcade energy barrier
-    ctx.fillStyle = flash ? '#ffffff' : (pulse ? '#38bdf8' : auraColor);
-    ctx.fillRect(bx, syTop, bw, bh);
-    ctx.fillStyle = '#0ea5e9';
-    ctx.fillRect(bx + bw - 3, syTop + 4, 3, Math.max(8, bh - 8));
-    ctx.fillStyle = '#e0f2fe';
-    ctx.fillRect(bx + 2, syTop + 6, 3, Math.max(8, bh - 12));
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius * pulse, -Math.PI * 0.55, Math.PI * 0.55);
+    ctx.strokeStyle = flash ? 'rgba(255, 255, 255, 0.92)' : `${auraColor}cc`;
+    ctx.lineWidth = flash ? 3 : 2;
+    ctx.stroke();
 
-    // Top/bottom pixel shield caps
-    ctx.fillStyle = flash ? '#fef08a' : '#e0f2fe';
-    ctx.fillRect(bx - 5, syTop, 8, 5);
-    ctx.fillRect(bx - 5, syTop + bh - 5, 8, 5);
-
-    // Impact sparks burst while absorbing hit
     if (flash) {
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(bx + bw + 2, syTop + Math.round(bh * 0.22), 10, 4);
-      ctx.fillRect(bx + bw + 5, syTop + Math.round(bh * 0.5), 14, 5);
-      ctx.fillRect(bx + bw + 2, syTop + Math.round(bh * 0.76), 9, 4);
+      ctx.save();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 4; i++) {
+        const angle = -0.75 + i * 0.5;
+        const inner = radius * 0.78;
+        const outer = radius + 8 + (i % 2) * 5;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner);
+        ctx.lineTo(cx + Math.cos(angle) * outer, cy + Math.sin(angle) * outer);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
   }
 
@@ -715,52 +745,31 @@ export class SpriteLoader {
       this._drawGuardShield(ctx, dw, dh, state, blockFlashFrames, animTime, auraColor);
     }
 
-    // Large crisp smear arcs covering hitbox in front of body (never distorting the sprite!)
+    // Curved tapered slashes sweep through the active attack space.
     if (!tintColor && inActiveSmear) {
-      if (state === 'ATTACK_LIGHT') {
-        const y0 = -Math.round(dh * 0.65);
-        const x0 = Math.round(dw * 0.16);
-        // Fist speed streaks + bold golden-white impact crescent
-        ctx.fillStyle = auraColor;
-        ctx.fillRect(x0 - 4, y0 - 8, 66, 20);
-        ctx.fillStyle = '#facc15';
-        ctx.fillRect(x0 + 2, y0 - 5, 62, 14);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x0 + 10, y0 - 1, 56, 6);
-        ctx.fillRect(x0 + 54, y0 - 12, 8, 28);
-      } else if (state === 'ATTACK_HEAVY') {
-        // Wide glowing crescent kick smear covering full heavy hitbox
-        for (let i = 0; i < 10; i++) {
-          const a = -1.25 + i * 0.27;
-          const px = Math.round(dw * 0.16 + Math.cos(a) * 78);
-          const py = Math.round(-dh * 0.56 + Math.sin(a) * 56);
-          ctx.fillStyle = i % 2 === 0 ? auraColor : superAuraColor;
-          ctx.fillRect(px - 2, py - 2, 18, 18);
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(px + 3, py + 3, 8, 8);
-        }
-      } else if (state === 'ATTACK_SPECIAL' || state === 'ATTACK_SUPER') {
-        const ringColor = state === 'ATTACK_SUPER' ? superAuraColor : auraColor;
-        for (let i = 0; i < 9; i++) {
-          const a = -1.2 + i * 0.3;
-          const px = Math.round(dw * 0.2 + Math.cos(a) * 68);
-          const py = Math.round(-dh * 0.58 + Math.sin(a) * 50);
-          ctx.fillStyle = ringColor;
-          ctx.fillRect(px - 2, py - 2, 16, 16);
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(px + 3, py + 3, 6, 6);
-        }
-      } else if (state === 'ATTACK_AIR') {
-        for (let i = 0; i < 7; i++) {
-          const a = -0.75 + i * 0.28;
-          const px = Math.round(dw * 0.18 + Math.cos(a) * 54);
-          const py = Math.round(-dh * 0.38 + Math.sin(a) * 38);
-          ctx.fillStyle = auraColor;
-          ctx.fillRect(px, py, 14, 14);
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(px + 3, py + 3, 6, 6);
-        }
-      }
+      const heavy = state === 'ATTACK_HEAVY' || state === 'ATTACK_AIR';
+      const slashColor = state === 'ATTACK_SUPER' ? superAuraColor : auraColor;
+      const x0 = Math.round(dw * 0.16);
+      const y0 = -Math.round(dh * (state === 'ATTACK_AIR' ? 0.42 : 0.58));
+      const reach = heavy ? Math.max(58, dw * 0.62) : Math.max(46, dw * 0.48);
+      const bend = heavy ? -34 : 24;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.42;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0 + 20);
+      ctx.quadraticCurveTo(x0 + reach * 0.42, y0 + bend - 18, x0 + reach, y0 - 6);
+      ctx.strokeStyle = slashColor;
+      ctx.lineWidth = heavy ? 18 : 13;
+      ctx.stroke();
+      ctx.globalAlpha = 0.92;
+      ctx.beginPath();
+      ctx.moveTo(x0 + 5, y0 + 17);
+      ctx.quadraticCurveTo(x0 + reach * 0.45, y0 + bend - 17, x0 + reach - 3, y0 - 5);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
     }
 
     ctx.restore();

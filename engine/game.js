@@ -38,6 +38,8 @@ export class BattleEngine {
     this.superSlowTimer = 0;
     this.specialZoomTimer = 0;
     this.specialFlashTimer = 0;
+    this.koFinishTimer = 0;
+    this.koFlashTimer = 0;
     this.superFlashOwner = null;
     this.superFlashMove = '';
 
@@ -89,6 +91,8 @@ export class BattleEngine {
     this.superSlowTimer = 0;
     this.specialZoomTimer = 0;
     this.specialFlashTimer = 0;
+    this.koFinishTimer = 0;
+    this.koFlashTimer = 0;
     this.superFlashOwner = null;
     this.matchState = 'INTRO';
     this.stateTimer = 1.95;
@@ -129,6 +133,8 @@ export class BattleEngine {
     this.stage.setFightContext((this.f1.x + this.f2.x) * 0.5);
     if (this.specialZoomTimer > 0) this.specialZoomTimer = Math.max(0, this.specialZoomTimer - rawDt);
     if (this.specialFlashTimer > 0) this.specialFlashTimer = Math.max(0, this.specialFlashTimer - rawDt);
+    if (this.koFinishTimer > 0) this.koFinishTimer = Math.max(0, this.koFinishTimer - rawDt);
+    if (this.koFlashTimer > 0) this.koFlashTimer = Math.max(0, this.koFlashTimer - rawDt);
 
     // Super flash freeze screen highlighting the activating fighter
     if (this.superFlashTimer > 0) {
@@ -145,7 +151,7 @@ export class BattleEngine {
       return;
     }
 
-    let timeScale = this.matchState === 'KO_SLOW' ? 0.25 : 1.0;
+    let timeScale = this.matchState === 'KO_SLOW' && this.koFinishTimer > 0 ? 0.25 : 1.0;
     if (this.superSlowTimer > 0 && this.matchState === 'FIGHT') {
       this.superSlowTimer = Math.max(0, this.superSlowTimer - rawDt);
       timeScale = Math.min(timeScale, 0.45);
@@ -192,6 +198,9 @@ export class BattleEngine {
         this.stateTimer = 1.65;
         this.bannerText = this.roundTimer <= 0 && this.f1.hp > 0 && this.f2.hp > 0 ? 'TEMPO!' : 'K.O.!';
         this.bannerColor = '#ef4444';
+        const isKnockout = this.f1.hp <= 0 || this.f2.hp <= 0;
+        this.koFinishTimer = isKnockout ? 0.6 : 0;
+        this.koFlashTimer = isKnockout ? 0.18 : 0;
         this.combat.shakeAmount = 18;
         this.stage.triggerDoomReaction('ko');
         if (this.audio) {
@@ -271,7 +280,7 @@ export class BattleEngine {
 
     const dist = Math.abs(this.f1.x - this.f2.x);
     let targetZoom = Math.max(0.95, Math.min(1.09, 1.15 - dist / 2400));
-    if (this.superFlashTimer > 0 || this.superSlowTimer > 0) {
+    if (this.superFlashTimer > 0 || this.superSlowTimer > 0 || this.koFinishTimer > 0) {
       targetZoom += 0.13;
     } else if (this.specialZoomTimer > 0) {
       targetZoom += 0.07;
@@ -324,6 +333,8 @@ export class BattleEngine {
       ctx.fillRect(0, -200, WORLD_WIDTH, 1100);
     }
 
+    this.combat.renderBeams(ctx);
+
     // Draw fighters (activating fighter on top during Super flash)
     if (this.superFlashOwner === this.f1) {
       this.f2.render(ctx);
@@ -333,7 +344,7 @@ export class BattleEngine {
       this.f2.render(ctx);
     }
 
-    // Combat effects (projectiles, beams, shockwaves, clones, sparks)
+    // Foreground combat effects (projectiles, shockwaves, clones, sparks)
     this.combat.renderEntities(ctx);
 
     // Debug hitboxes (F2)
@@ -347,6 +358,13 @@ export class BattleEngine {
     if (this.superFlashTimer > 0 && this.superFlashOwner) {
       this._renderSuperFlashOverlay(ctx, viewW, viewH);
     }
+    if (this.koFlashTimer > 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.12 * (this.koFlashTimer / 0.18);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, viewW, viewH);
+      ctx.restore();
+    }
 
     // Screen-space 16-bit Pixel Arcade HUD (native 512×288)
     this._renderHUD(ctx, viewW, viewH);
@@ -354,22 +372,37 @@ export class BattleEngine {
 
   _renderSuperFlashOverlay(ctx, w, h) {
     const f = this.superFlashOwner;
+    const top = Math.round(h * 0.405);
     ctx.save();
-    ctx.fillStyle = `${f.def.superAuraColor}44`;
-    for (let y = 0; y < h; y += 24) {
-      ctx.fillRect(0, y, w, 6);
+    ctx.beginPath();
+    ctx.moveTo(0, top + 13);
+    ctx.lineTo(w, top - 4);
+    ctx.lineTo(w, top + 38);
+    ctx.lineTo(0, top + 55);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(5, 8, 16, 0.9)';
+    ctx.fill();
+    ctx.strokeStyle = f.def.superAuraColor;
+    ctx.globalAlpha = 0.72;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    const portrait = spriteLoader.getPortrait(f.def.id);
+    if (portrait && portrait.naturalWidth) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(portrait, 16, top + 10, 34, 34);
+      ctx.strokeStyle = f.def.superAuraColor;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(15, top + 9, 36, 36);
     }
-    ctx.fillStyle = '#050810';
-    ctx.fillRect(0, Math.round(h * 0.41), w, 34);
+    ctx.textAlign = 'left';
+    ctx.font = 'bold 7px monospace';
     ctx.fillStyle = f.def.superAuraColor;
-    ctx.fillRect(0, Math.round(h * 0.41), w, 2);
-    ctx.fillRect(0, Math.round(h * 0.41) + 32, w, 2);
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 16px monospace';
+    ctx.fillText('ESPECIAL', 58, top + 19);
+    ctx.font = 'bold 12px monospace';
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(`SUPER: ${this.superFlashMove}!`, Math.round(w * 0.5) + 1, Math.round(h * 0.41) + 23);
-    ctx.fillStyle = f.def.superAuraColor;
-    ctx.fillText(`SUPER: ${this.superFlashMove}!`, Math.round(w * 0.5), Math.round(h * 0.41) + 22);
+    ctx.fillText(this.superFlashMove, 58, top + 35, Math.max(80, w - 76));
     ctx.restore();
   }
 
@@ -525,14 +558,14 @@ export class BattleEngine {
     const ratio = fighter.superMeter / 100;
     const full = ratio >= 1;
     const charging = fighter.state === STATE.CHARGE;
-    const flash = full && Math.floor(performance.now() / 105) % 2 === 0;
+    const pulse = full ? 0.5 + 0.5 * Math.sin(performance.now() * 0.004) : 0;
     const chargePulse = charging && Math.floor(performance.now() / 80) % 2 === 0;
 
     // Hard outer black frame + arcade beveled rim
     ctx.fillStyle = '#050810';
     ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
     ctx.fillStyle = full
-      ? (flash ? '#ffffff' : '#fbbf24')
+      ? '#fbbf24'
       : chargePulse
         ? '#e0f2fe'
         : '#94a3b8';
@@ -544,12 +577,18 @@ export class BattleEngine {
     const fw = Math.round(w * ratio);
     const fx = rightAligned ? x + w - fw : x;
     ctx.fillStyle = full
-      ? (flash ? '#ffffff' : '#fbbf24')
+      ? '#fbbf24'
       : fighter.def.auraColor;
     ctx.fillRect(fx, y, fw, h);
-    if (fw > 0 && !flash) {
+    if (fw > 0) {
       ctx.fillStyle = full ? '#fef08a' : 'rgba(255,255,255,0.28)';
       ctx.fillRect(fx, y, fw, Math.round(h * 0.42));
+    }
+    if (full) {
+      ctx.globalAlpha = 0.08 + pulse * 0.16;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x, y, w, h);
+      ctx.globalAlpha = 1;
     }
 
     // 10 crisp arcade energy segments
@@ -565,8 +604,8 @@ export class BattleEngine {
     let txt;
     if (full) {
       txt = fighter.playerIndex === 0
-        ? 'MAX • [P]'
-        : (this.mode === 'ai' ? 'MAX' : 'MAX • [5]');
+        ? 'SP 100% [P]'
+        : (this.mode === 'ai' ? 'SP 100%' : 'SP 100% [5]');
     } else if (charging) {
       txt = `CARREGANDO ${Math.floor(fighter.superMeter)}%`;
     } else {
@@ -575,8 +614,10 @@ export class BattleEngine {
     const tx = rightAligned ? x + w - 5 : x + 5;
     ctx.fillStyle = '#050810';
     ctx.fillText(txt, tx + 1, y + h - 3);
-    ctx.fillStyle = full ? (flash ? '#050810' : '#fef08a') : (charging ? '#e0f2fe' : '#f8fafc');
+    ctx.globalAlpha = full ? 0.78 + pulse * 0.22 : 1;
+    ctx.fillStyle = full ? '#fef08a' : (charging ? '#e0f2fe' : '#f8fafc');
     ctx.fillText(txt, tx, y + h - 4);
+    ctx.globalAlpha = 1;
   }
 
   _drawComboPopup(ctx, x, y, count, color) {
