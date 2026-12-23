@@ -3,12 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MUGEN: BATTLEWORLD (v0.5.6 Beta)</title>
+  <title>MUGEN: BATTLEWORLD (v0.5.7 Beta)</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <div id="game-shell">
     <canvas id="game-canvas" width="512" height="288"></canvas>
+
+    <!-- ARCADE BOOT SCREEN (Unlocks browser audio autoplay before cutscene) -->
+    <section id="screen-boot" class="ui-screen boot-screen">
+      <div class="boot-content">
+        <div class="logo-plate">
+          <div class="logo-sub">BATTLEWORLD</div>
+          <h1 class="game-logo">MUGEN<span>!</span></h1>
+        </div>
+        <div class="boot-prompt">CLIQUE OU PRESSIONE QUALQUER TECLA PARA INICIAR</div>
+        <div class="boot-subhint">ÁUDIO COMPLETO • 16-BIT ARCADE ENGINE</div>
+      </div>
+    </section>
 
     <!-- MAIN MENU (Classic Arcade / MUGEN Title Screen) -->
     <section id="screen-menu" class="ui-screen hidden">
@@ -29,7 +41,7 @@
 
       <div class="menu-bottom-bar">
         <div class="footer-hint">W/S MOVER • ENTER/J CONFIRMAR • F2 HITBOX • F11 FULLSCREEN</div>
-        <div id="menu-version-footer" class="corner-version">v0.5.6-beta</div>
+        <div id="menu-version-footer" class="corner-version">v0.5.7-beta</div>
       </div>
     </section>
 

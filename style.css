@@ -878,6 +878,52 @@ body {
   letter-spacing: 0.03em;
 }
 
+/* ---------------- ARCADE BOOT SCREEN ---------------- */
+.boot-screen {
+  cursor: pointer;
+  background: radial-gradient(circle at center, rgba(16, 185, 129, 0.16) 0%, rgba(2, 4, 10, 0.86) 65%, rgba(2, 4, 10, 0.96) 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.boot-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  text-align: center;
+  padding: 24px;
+}
+
+.boot-prompt {
+  font-family: "Arial Black", Impact, sans-serif;
+  font-size: clamp(14px, 2vw, 20px);
+  letter-spacing: 0.08em;
+  color: var(--gold-bright);
+  text-shadow: 3px 3px 0 #050810;
+  padding: 10px 22px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 2px solid var(--gold);
+  transform: skewX(-8deg);
+  box-shadow: 4px 4px 0 #050810;
+  animation: bootPulse 1.1s ease-in-out infinite;
+}
+
+.boot-subhint {
+  font-family: monospace;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #86efac;
+  text-shadow: 2px 2px 0 #050810;
+}
+
+@keyframes bootPulse {
+  0%, 100% { opacity: 1; transform: skewX(-8deg) scale(1); }
+  50% { opacity: 0.58; transform: skewX(-8deg) scale(0.985); }
+}
+
 .roster-center {
   display: flex;
   flex-direction: column;

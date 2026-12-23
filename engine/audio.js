@@ -32,6 +32,8 @@ export class AudioEngine {
 
     this.currentTrack = 'none';
     this.battleIntense = false;
+    this.cutsceneAct = 1;
+    this.cutsceneNodes = new Set();
     this.musicTimer = null;
     this.musicStep = 0;
     this.externalAudio = null;
@@ -122,12 +124,64 @@ export class AudioEngine {
 
   setMusicTrack(track) {
     if (this.currentTrack === track) return;
+    if (this.currentTrack === 'cutscene' && track !== 'cutscene') {
+      this.stopCutsceneAudio();
+    }
     this.currentTrack = track;
     this.musicStep = 0;
+    if (track === 'cutscene') this.cutsceneAct = 1;
     this._stopMusic();
     if (track !== 'none' && this.ctx && this.ctx.state === 'running') {
       this._startMusic();
     }
+  }
+
+  setCutsceneAct(act) {
+    const next = Math.max(1, Math.min(5, Math.floor(Number(act) || 1)));
+    if (this.cutsceneAct === next) return;
+    this.cutsceneAct = next;
+    if (this.currentTrack === 'cutscene' && this.musicTimer) {
+      this._startProceduralScheduler();
+    }
+  }
+
+  _registerCutsceneNode(node) {
+    if (!node) return;
+    this.cutsceneNodes.add(node);
+    const prev = node.onended;
+    node.onended = () => {
+      this.cutsceneNodes.delete(node);
+      if (typeof prev === 'function') prev();
+    };
+  }
+
+  stopCutsceneAudio() {
+    for (const node of Array.from(this.cutsceneNodes)) {
+      try {
+        node.stop(0);
+      } catch {
+        // already stopped
+      }
+      try {
+        node.disconnect();
+      } catch {
+        // ignore
+      }
+    }
+    this.cutsceneNodes.clear();
+    if (this.currentTrack === 'cutscene') {
+      this._stopMusic();
+    }
+  }
+
+  getDebugAudioState() {
+    return {
+      unlocked: Boolean(this.ctx && this.ctx.state === 'running'),
+      state: this.ctx ? this.ctx.state : 'uninitialized',
+      track: this.currentTrack,
+      cutsceneAct: this.cutsceneAct,
+      activeCutsceneNodes: this.cutsceneNodes.size,
+    };
   }
 
   setBattleIntensity(intense) {
@@ -190,11 +244,14 @@ export class AudioEngine {
     }
     if (!this.ctx || this.currentTrack === 'none') return;
 
-    // Dynamic tempo: Battle accelerates from ~146 BPM to ~164 BPM when HP < 30% or Final Round
-    const stepMs =
-      this.currentTrack === 'battle'
-        ? (this.battleIntense ? 91 : 103)
-        : 260;
+    // Dynamic tempo per track & cutscene act
+    let stepMs = 260;
+    if (this.currentTrack === 'battle') {
+      stepMs = this.battleIntense ? 91 : 103;
+    } else if (this.currentTrack === 'cutscene') {
+      const actTempos = { 1: 280, 2: 240, 3: 175, 4: 135, 5: 290 };
+      stepMs = actTempos[this.cutsceneAct] || 220;
+    }
 
     this.musicTimer = setInterval(() => {
       if (!this.ctx || this.ctx.state !== 'running') return;
@@ -202,11 +259,13 @@ export class AudioEngine {
         this._playMenuStep(this.musicStep++);
       } else if (this.currentTrack === 'battle') {
         this._playBattleStep(this.musicStep++);
+      } else if (this.currentTrack === 'cutscene') {
+        this._playCutsceneStep(this.musicStep++);
       }
     }, stepMs);
   }
 
-  _tone(freq, dur, type = 'sawtooth', gain = 0.14, dest = this.musicGain, slideTo = null, filterFreq = null, delay = 0) {
+  _tone(freq, dur, type = 'sawtooth', gain = 0.14, dest = this.musicGain, slideTo = null, filterFreq = null, delay = 0, trackCutscene = false) {
     if (!this.ctx || !dest) return;
     const t0 = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
@@ -229,11 +288,12 @@ export class AudioEngine {
       osc.connect(g);
     }
     g.connect(dest);
+    if (trackCutscene) this._registerCutsceneNode(osc);
     osc.start(t0);
     osc.stop(t0 + dur + 0.03);
   }
 
-  _noise(dur, filterFreq = 1200, filterType = 'lowpass', gain = 0.18, dest = this.sfxGain, delay = 0, q = 1) {
+  _noise(dur, filterFreq = 1200, filterType = 'lowpass', gain = 0.18, dest = this.sfxGain, delay = 0, q = 1, trackCutscene = false) {
     if (!this.ctx || !dest || !this.noiseBuffer) return;
     const t0 = this.ctx.currentTime + delay;
     const src = this.ctx.createBufferSource();
@@ -252,7 +312,73 @@ export class AudioEngine {
     src.connect(filter);
     filter.connect(g);
     g.connect(dest);
+    if (trackCutscene) this._registerCutsceneNode(src);
     src.start(t0, Math.random() * 0.4, dur + 0.04);
+  }
+
+  // Dedicated 5-Act Cinematic Cutscene Soundtrack (D minor / Phrygian 16-bit dark epic)
+  _playCutsceneStep(step) {
+    const act = this.cutsceneAct;
+    const i = step % 16;
+
+    if (act === 1) {
+      // Deep cosmic sub-drone + eerie dimensional swell
+      if (i % 8 === 0) {
+        const root = i === 0 ? 55.0 : 51.91; // A1 -> Ab1 ominous drift
+        this._tone(root, 2.3, 'sawtooth', 0.075, this.musicGain, root * 0.96, 300, 0, true);
+        this._tone(root * 0.5, 2.4, 'sine', 0.16, this.musicGain, null, null, 0, true);
+        this._noise(1.8, 320, 'bandpass', 0.055, this.musicGain, 0, 1.4, true);
+      }
+      if (i % 4 === 2) {
+        const high = [220, 233.08, 261.63, 220][Math.floor(i / 4) % 4];
+        this._tone(high, 0.7, 'triangle', 0.042, this.musicGain, high * 1.03, 900, 0, true);
+      }
+    } else if (act === 2) {
+      // Ominous Doom synth-organ progression (D minor / Phrygian)
+      const chords = [
+        [73.42, 110.0, 146.83],  // Dm
+        [69.30, 103.83, 138.59], // Db (tension)
+        [58.27, 87.31, 116.54],  // Bb
+        [65.41, 98.0, 130.81],   // C
+      ];
+      if (i % 4 === 0) {
+        const ch = chords[Math.floor(i / 4) % chords.length];
+        ch.forEach((f, idx) => {
+          this._tone(f, 1.15, idx === 0 ? 'sawtooth' : 'triangle', idx === 0 ? 0.08 : 0.055, this.musicGain, null, 620, 0, true);
+        });
+        this._tone(ch[0] * 0.5, 0.65, 'sine', 0.15, this.musicGain, null, null, 0, true);
+      }
+    } else if (act === 3) {
+      // Forge tension: pulsing arcane bass + rising arpeggio
+      const bass = [73.42, 73.42, 87.31, 98.0][Math.floor(i / 4) % 4];
+      if (i % 2 === 0) {
+        this._tone(bass, 0.24, 'sawtooth', 0.1, this.musicGain, null, 760, 0, true);
+      }
+      const arp = [293.66, 349.23, 440.0, 523.25, 440.0, 349.23, 587.33, 440.0];
+      this._tone(arp[i % arp.length], 0.16, 'triangle', 0.06, this.musicGain, null, 1500, 0, true);
+      if (i % 4 === 0) {
+        this._tone(120, 0.14, 'sine', 0.18, this.musicGain, 42, null, 0, true);
+      }
+    } else if (act === 4) {
+      // Accelerated heroic summoning arpeggio + rhythmic low percussion
+      if (i % 4 === 0) {
+        this._tone(135, 0.13, 'sine', 0.22, this.musicGain, 42, null, 0, true);
+      }
+      if (i % 4 === 2) {
+        this._noise(0.08, 2200, 'highpass', 0.075, this.musicGain, 0, 1, true);
+      }
+      const bass4 = [73.42, 87.31, 98.0, 110.0][Math.floor(i / 4) % 4];
+      this._tone(bass4, 0.12, 'sawtooth', 0.095, this.musicGain, null, 880, 0, true);
+      const arp4 = [293.66, 349.23, 440.0, 587.33, 523.25, 440.0, 392.0, 349.23];
+      this._tone(arp4[i % arp4.length], 0.11, 'square', 0.042, this.musicGain, null, 1900, 0, true);
+    } else {
+      // Act 5: Epic resolved pad slowly decaying toward Menu
+      if (i % 8 === 0) {
+        this._tone(73.42, 2.2, 'sawtooth', 0.065, this.musicGain, null, 520, 0, true);
+        this._tone(110.0, 2.2, 'triangle', 0.055, this.musicGain, null, 720, 0, true);
+        this._tone(146.83, 2.0, 'triangle', 0.05, this.musicGain, null, 980, 0, true);
+      }
+    }
   }
 
   // Dark Epic Battleworld Menu / Cutscene Synth Theme (D minor / Phrygian)
@@ -475,19 +601,59 @@ export class AudioEngine {
         this._tone(120, 0.42, 'sawtooth', 0.26, this.sfxGain, 28, 500);
         break;
 
-      // Cutscene & Arena ambience
+      // Cutscene & Arena ambience (registered so skip silences immediately)
+      case 'bootStart':
+        this._tone(523.25, 0.09, 'square', 0.1, this.sfxGain, 659.25, 2400, 0);
+        this._tone(783.99, 0.14, 'triangle', 0.13, this.sfxGain, 1046.5, null, 0.06);
+        this._tone(1046.5, 0.26, 'triangle', 0.11, this.sfxGain, null, null, 0.13);
+        break;
       case 'thunder':
-        this._noise(0.7, 720, 'lowpass', 0.28, this.sfxGain);
-        this._tone(72, 0.55, 'sawtooth', 0.14, this.sfxGain, 26, 260);
+        this._noise(0.7, 720, 'lowpass', 0.28, this.sfxGain, 0, 1, this.currentTrack === 'cutscene');
+        this._tone(72, 0.55, 'sawtooth', 0.14, this.sfxGain, 26, 260, 0, this.currentTrack === 'cutscene');
         break;
       case 'cutsceneRift':
-        this._tone(140, 0.85, 'sawtooth', 0.12, this.sfxGain, 420, 1200);
-        this._noise(0.6, 1500, 'bandpass', 0.14, this.sfxGain);
+        this._tone(110, 1.1, 'sawtooth', 0.13, this.sfxGain, 380, 1200, 0, true);
+        this._noise(0.85, 1400, 'bandpass', 0.16, this.sfxGain, 0, 1.6, true);
+        break;
+      case 'doomEyes':
+        this._tone(196, 0.24, 'sawtooth', 0.16, this.sfxGain, 980, 2600, 0, true);
+        this._tone(73.42, 0.65, 'sine', 0.28, this.sfxGain, 48, null, 0, true);
+        this._noise(0.28, 3800, 'bandpass', 0.18, this.sfxGain, 0, 2.2, true);
         break;
       case 'doomSurge':
-        this._tone(92, 0.9, 'sawtooth', 0.18, this.sfxGain, 185, 680);
-        this._tone(138, 0.85, 'triangle', 0.14, this.sfxGain, 276);
-        this._noise(0.7, 980, 'lowpass', 0.2, this.sfxGain);
+        this._tone(92, 0.9, 'sawtooth', 0.18, this.sfxGain, 185, 680, 0, true);
+        this._tone(138, 0.85, 'triangle', 0.14, this.sfxGain, 276, null, 0, true);
+        this._noise(0.7, 980, 'lowpass', 0.2, this.sfxGain, 0, 1, true);
+        break;
+      case 'forgeCharge':
+        this._tone(110, 1.65, 'sawtooth', 0.12, this.sfxGain, 660, 2100, 0, true);
+        this._tone(165, 1.6, 'triangle', 0.1, this.sfxGain, 880, null, 0.05, true);
+        this._noise(1.5, 1600, 'bandpass', 0.12, this.sfxGain, 0, 2.4, true);
+        break;
+      case 'forgeBolt':
+        this._noise(0.18, 3200, 'highpass', 0.16, this.sfxGain, 0, 1.5, true);
+        this._tone(860, 0.14, 'sawtooth', 0.09, this.sfxGain, 220, 2400, 0, true);
+        break;
+      case 'forgeExplosion':
+        this._tone(160, 0.95, 'sine', 0.44, this.sfxGain, 24, null, 0, true);
+        this._tone(120, 0.85, 'sawtooth', 0.28, this.sfxGain, 28, 620, 0, true);
+        this._noise(0.9, 980, 'lowpass', 0.36, this.sfxGain, 0, 1, true);
+        this._noise(0.65, 2800, 'bandpass', 0.2, this.sfxGain, 0.08, 1.5, true);
+        break;
+      case 'portalWarp':
+        this._tone(320, 0.18, 'sine', 0.13, this.sfxGain, 1180, null, 0, true);
+        this._tone(1180, 0.12, 'triangle', 0.09, this.sfxGain, 440, null, 0.07, true);
+        this._noise(0.14, 2800, 'bandpass', 0.09, this.sfxGain, 0, 2.0, true);
+        break;
+      case 'cutsceneFinale':
+        this._tone(73.42, 1.8, 'sawtooth', 0.15, this.sfxGain, 68, 520, 0, true);
+        this._tone(146.83, 1.7, 'sawtooth', 0.12, this.sfxGain, null, 1100, 0, true);
+        this._tone(220.0, 1.7, 'triangle', 0.11, this.sfxGain, null, 1400, 0.04, true);
+        this._tone(293.66, 1.8, 'triangle', 0.1, this.sfxGain, null, 1600, 0.08, true);
+        this._noise(0.7, 2200, 'bandpass', 0.14, this.sfxGain, 0, 1.2, true);
+        break;
+      case 'typeBlip':
+        this._tone(640 + Math.random() * 80, 0.026, 'triangle', 0.045, this.sfxGain, 720, 1800, 0, true);
         break;
       default:
         break;

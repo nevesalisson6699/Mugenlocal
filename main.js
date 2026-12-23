@@ -21,6 +21,7 @@ ctx.imageSmoothingEnabled = false;
 spriteLoader.init();
 
 const screens = {
+  boot: document.getElementById('screen-boot'),
   menu: document.getElementById('screen-menu'),
   mode: document.getElementById('screen-mode'),
   tutorial: document.getElementById('screen-tutorial'),
@@ -40,7 +41,7 @@ const battle = new BattleEngine(audio);
 const netplay = new NetplayClient();
 
 const app = {
-  screen: 'CUTSCENE', // CUTSCENE | MENU | MODE | TUTORIAL | ONLINE | SELECT | BATTLE | VICTORY
+  screen: 'BOOT', // BOOT | CUTSCENE | MENU | MODE | TUTORIAL | ONLINE | SELECT | BATTLE | VICTORY
   activeModal: null, // null | 'pause' | 'options' | 'victory'
   modalReturnTo: null, // null | 'pause'
   tutorialReturnTo: 'select', // 'select' | 'select-back' | 'pause'
@@ -380,6 +381,21 @@ input.onDebugToggle = () => {
   if (chk) chk.checked = battle.debugHitboxes;
 };
 
+function startFromBoot() {
+  if (app.screen !== 'BOOT') return;
+  audio.unlock();
+  audio.playSfx('bootStart');
+  showScreen('CUTSCENE');
+}
+
+screens.boot?.addEventListener('click', startFromBoot);
+window.addEventListener('keydown', () => {
+  if (app.screen === 'BOOT') startFromBoot();
+});
+canvas.addEventListener('click', () => {
+  if (app.screen === 'CUTSCENE') cutscene.skip();
+});
+
 // Bind UI buttons
 document.getElementById('btn-play').addEventListener('click', () => {
   audio.unlock();
@@ -599,6 +615,14 @@ let fpsClock = 0;
 function handleUIInput(uiIn) {
   const { p1, p2, skipPressed } = uiIn;
 
+  // 0. Arcade Boot Screen (unlock audio via any Gamepad confirm/button)
+  if (app.screen === 'BOOT') {
+    if (p1.confirmPressed || p1.lightPressed || p1.pausePressed || skipPressed) {
+      startFromBoot();
+    }
+    return;
+  }
+
   // 1. Cutscene skip
   if (app.screen === 'CUTSCENE') {
     if (skipPressed) cutscene.skip();
@@ -733,6 +757,7 @@ function mainLoop(now) {
     cutscene.update(rawDt);
     cutscene.render(ctx, canvas.width, canvas.height);
     if (cutscene.isFinished()) {
+      audio.stopCutsceneAudio();
       showScreen('MENU');
     }
   } else if (app.screen === 'BATTLE' || app.screen === 'VICTORY') {
@@ -775,6 +800,7 @@ window.__MUGEN_DEBUG__ = {
     canvasSize: { w: canvas.width, h: canvas.height },
     sprites: spriteLoader.getStatus(),
     cutscene: cutscene.getDebugState(),
+    audio: audio.getDebugAudioState(),
     netplay: netplay.getStatus(),
     rosterCount: ROSTER.length,
     comingSoonCount: COMING_SOON_SLOTS.length,
@@ -784,6 +810,6 @@ window.__MUGEN_DEBUG__ = {
   }),
 };
 
-// Boot straight into Doom's Battleworld Cutscene
-showScreen('CUTSCENE');
+// Start on 16-bit Arcade Boot Screen (first click/key unlocks full cutscene audio)
+showScreen('BOOT');
 requestAnimationFrame(mainLoop);
