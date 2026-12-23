@@ -687,12 +687,6 @@ export class Fighter {
               this.vx *= 0.65;
               this.chargeTimer += dt;
               this.addMeter(36 * dt, audio);
-              if (this.dustCooldown <= 0 && stage) {
-                const auraDust = this.superMeter >= 85 ? this.def.superAuraColor : this.def.auraColor;
-                stage.spawnDust(this.x - 16, FLOOR_Y, -1, 2, `${auraDust}cc`);
-                stage.spawnDust(this.x + 16, FLOOR_Y, 1, 2, `${auraDust}cc`);
-                this.dustCooldown = 0.12;
-              }
               if (this.chargeSfxCooldown <= 0 && this.superMeter < 100 && audio) {
                 audio.playSfx('chargeLoop');
                 this.chargeSfxCooldown = 0.24;
@@ -1008,6 +1002,9 @@ export class Fighter {
       this._drawAura(ctx, auraCol, power, isCharging, isReady);
     }
 
+    const drawBlockShield = this.isBlocking;
+    if (drawBlockShield) this._drawBlockShield(ctx);
+
     // Crisp 2-frame solid white impact flash or Hulk green super-armor flash
     const flashColor =
       this.hitFlashFrames > 0
@@ -1015,6 +1012,7 @@ export class Fighter {
         : this.armorFlash > 0.1
           ? '#86efac'
           : null;
+    const spriteTint = flashColor || (drawBlockShield ? 'rgba(0, 0, 0, 0)' : null);
 
     ctx.save();
     if (this.invulnFrames > 0 && Math.floor(this.animTime * 24) % 2 === 0) {
@@ -1023,7 +1021,7 @@ export class Fighter {
     ctx.translate(Math.round(this.x), Math.round(this.y));
     const drewExternal = spriteLoader.drawSheetFrame(ctx, this.def.id, this.state, this.animTime, this.stateFrame, {
       facing: this.facing,
-      tintColor: flashColor,
+      tintColor: spriteTint,
       move: this.currentMove,
       vx: this.vx,
       vy: this.vy,
@@ -1036,7 +1034,7 @@ export class Fighter {
     });
     const drewIdle = !drewExternal && spriteLoader.drawIdleSprite(ctx, this.def.id, this.state, this.animTime, this.stateFrame, {
       facing: this.facing,
-      tintColor: flashColor,
+      tintColor: spriteTint,
       targetHeight: targetH,
       vy: this.vy,
       vx: this.vx,
@@ -1061,7 +1059,7 @@ export class Fighter {
         facing: this.facing,
         vx: this.vx,
         vy: this.vy,
-        tintColor: flashColor,
+        tintColor: spriteTint,
         superForm: isSuper,
       });
     }
@@ -1089,7 +1087,80 @@ export class Fighter {
     ctx.restore();
   }
 
+  _drawBlockShield(ctx) {
+    const crouching = this.state === STATE.BLOCK_CROUCH;
+    const radius = this.def.attributes.height * (crouching ? 0.34 : 0.38);
+    const centerX = this.def.attributes.width * 0.28;
+    const centerY = -this.def.attributes.height * (crouching ? 0.47 : 0.58);
+    const start = -Math.PI * 0.57;
+    const end = Math.PI * 0.57;
+    const color = this.def.auraColor;
+
+    ctx.save();
+    ctx.translate(Math.round(this.x), Math.round(this.y));
+    ctx.scale(this.facing, 1);
+
+    const halo = ctx.createRadialGradient(
+      centerX + radius * 0.42,
+      centerY,
+      1,
+      centerX,
+      centerY,
+      radius * 1.08,
+    );
+    halo.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
+    halo.addColorStop(0.52, `${color}44`);
+    halo.addColorStop(1, `${color}00`);
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, radius, start, end);
+    ctx.arc(centerX, centerY, radius * 0.78, end, start, true);
+    ctx.closePath();
+    ctx.fillStyle = halo;
+    ctx.fill();
+
+    const flash = this.blockFlashFrames > 0;
+    ctx.globalAlpha = flash ? 1 : 0.82;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, radius, start, end);
+    ctx.strokeStyle = flash ? '#ffffff' : `${color}ee`;
+    ctx.lineWidth = flash ? 3 : 2.5;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, radius * 0.9, start + 0.04, end - 0.04);
+    ctx.strokeStyle = flash ? '#bae6fd' : 'rgba(255, 255, 255, 0.72)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    if (flash) {
+      ctx.globalAlpha = Math.min(1, this.blockFlashFrames / 5);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.4;
+      for (let i = 0; i < 4; i++) {
+        const angle = start + 0.25 + i * 0.42;
+        const inner = radius * 0.94;
+        const outer = radius + 8 + (i % 2) * 4;
+        ctx.beginPath();
+        ctx.moveTo(centerX + Math.cos(angle) * inner, centerY + Math.sin(angle) * inner);
+        ctx.lineTo(centerX + Math.cos(angle) * outer, centerY + Math.sin(angle) * outer);
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+
   _drawAura(ctx, color, power, isCharging = false, isReady = false) {
+    const auraActive =
+      isCharging ||
+      this.state === STATE.ATTACK_SUPER ||
+      this.superAuraTimer > 0 ||
+      (this.superMeter >= 100 &&
+        this.state !== STATE.KO &&
+        this.state !== STATE.DEFEAT &&
+        this.state !== STATE.VICTORY);
+    if (!auraActive) return;
+
     const h = Math.round(this.def.attributes.height * 1.18 * power);
     const w = Math.round(this.def.attributes.width * 1.4 * power);
     const t = this.animTime;

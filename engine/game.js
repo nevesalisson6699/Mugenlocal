@@ -2,7 +2,7 @@
  * MUGEN: BATTLEWORLD — Motor Principal (60Hz Fixed-Timestep, Câmera 2D, Rounds, HUD & Debug F2)
  */
 
-import { BattleworldStage, FLOOR_Y, WORLD_WIDTH } from '../stages/battleworld.js';
+import { BattleworldStage, FLOOR_Y, LEFT_WALL, RIGHT_WALL, WORLD_WIDTH } from '../stages/battleworld.js';
 import { Fighter, STATE } from './fighter.js';
 import { CombatSystem } from './combat.js';
 import { FighterAI } from './ai.js';
@@ -187,6 +187,7 @@ export class BattleEngine {
       this.f1.update(dt, p1Input, this.f2, this.stage, this.combat, this.audio, true);
       this.f2.update(dt, effectiveP2, this.f1, this.stage, this.combat, this.audio, true);
       this.combat.resolvePushboxes(this.f1, this.f2);
+      this._resolveGroundOverlap();
       this.combat.update(dt, this.f1, this.f2, p1Input, effectiveP2);
 
       // Dynamic battle music intensity (Final Round or either fighter below 25% HP)
@@ -247,6 +248,33 @@ export class BattleEngine {
     }
 
     this._updateCamera(rawDt);
+  }
+
+  _resolveGroundOverlap() {
+    if (!this.f1.grounded || !this.f2.grounded) return;
+
+    const box1 = this.f1.getPushbox();
+    const box2 = this.f2.getPushbox();
+    const overlap = Math.min(box1.x + box1.w, box2.x + box2.w) - Math.max(box1.x, box2.x);
+    if (overlap <= 0) return;
+
+    const firstIsLeft = this.f1.x <= this.f2.x;
+    const left = firstIsLeft ? this.f1 : this.f2;
+    const right = firstIsLeft ? this.f2 : this.f1;
+    const separation = overlap + 1;
+    const leftRoom = Math.max(0, left.x - LEFT_WALL);
+    const rightRoom = Math.max(0, RIGHT_WALL - right.x);
+
+    let moveLeft = Math.min(separation * 0.5, leftRoom);
+    let moveRight = Math.min(separation * 0.5, rightRoom);
+    let remaining = separation - moveLeft - moveRight;
+    const extraLeft = Math.min(remaining, leftRoom - moveLeft);
+    moveLeft += extraLeft;
+    remaining -= extraLeft;
+    moveRight += Math.min(remaining, rightRoom - moveRight);
+
+    left.x -= moveLeft;
+    right.x += moveRight;
   }
 
   _createMatchEndPayload(winner, loser, draw) {
