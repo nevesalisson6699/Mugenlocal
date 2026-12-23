@@ -52,6 +52,7 @@ export class BattleEngine {
       this.superSlowTimer = 0.28; // crisp micro-slowmo impact right after flash
       this.superFlashOwner = fighter;
       this.superFlashMove = move.name.toUpperCase();
+      this.stage.triggerDoomReaction('super');
       if (this.audio) this.audio.playSfx('superCall');
     };
     this.combat.onSpecialActivate = () => {
@@ -123,6 +124,7 @@ export class BattleEngine {
     if (this.paused || !this.f1 || !this.f2) return;
 
     this.stage.update(rawDt);
+    this.stage.setFightContext((this.f1.x + this.f2.x) * 0.5);
     if (this.specialZoomTimer > 0) this.specialZoomTimer = Math.max(0, this.specialZoomTimer - rawDt);
     if (this.specialFlashTimer > 0) this.specialFlashTimer = Math.max(0, this.specialFlashTimer - rawDt);
 
@@ -189,6 +191,7 @@ export class BattleEngine {
         this.bannerText = this.roundTimer <= 0 && this.f1.hp > 0 && this.f2.hp > 0 ? 'TEMPO!' : 'K.O.!';
         this.bannerColor = '#ef4444';
         this.combat.shakeAmount = 18;
+        this.stage.triggerDoomReaction('ko');
         if (this.audio) {
           this.audio.playSfx('koCall');
         }
@@ -595,6 +598,7 @@ export class BattleEngine {
       superSlowTimer: Number(this.superSlowTimer.toFixed(2)),
       hitstopFrames: Number(this.combat.hitstopFrames.toFixed(1)),
       shakeAmount: Number(this.combat.shakeAmount.toFixed(1)),
+      doomThrone: this.stage.getDoomDebugState(),
       debugHitboxes: this.debugHitboxes,
       fighters: [this.f1, this.f2].filter(Boolean).map((f) => ({
         id: f.def.id,

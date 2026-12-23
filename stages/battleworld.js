@@ -2,7 +2,7 @@
  * MUGEN: BATTLEWORLD — Arena Mundo Bélico (Pixel Art 16-bit nativo para 512×288)
  */
 
-import { spriteLoader, drawPixelCanvasTinted } from '../engine/spriteLoader.js';
+import { spriteLoader } from '../engine/spriteLoader.js';
 
 export const WORLD_WIDTH = 2000;
 export const FLOOR_Y = 610;
@@ -17,6 +17,10 @@ export class BattleworldStage {
     this.onLightning = null;
     this.impactMarks = [];
     this.dustParticles = [];
+    this.doomLookX = 0;
+    this.doomTargetLookX = 0;
+    this.doomReaction = 'idle';
+    this.doomReactionTimer = 0;
     this.stars = Array.from({ length: 42 }, (_, i) => ({
       x: (i * 53) % 512,
       y: 8 + ((i * 29) % 128),
@@ -36,6 +40,28 @@ export class BattleworldStage {
   reset() {
     this.impactMarks = [];
     this.dustParticles = [];
+    this.doomLookX = 0;
+    this.doomTargetLookX = 0;
+    this.doomReaction = 'idle';
+    this.doomReactionTimer = 0;
+  }
+
+  setFightContext(midX) {
+    const norm = Math.max(-1, Math.min(1, (midX - WORLD_WIDTH * 0.5) / 650));
+    this.doomTargetLookX = norm;
+  }
+
+  triggerDoomReaction(kind) {
+    this.doomReaction = kind === 'ko' ? 'ko' : 'super';
+    this.doomReactionTimer = kind === 'ko' ? 2.2 : 1.4;
+  }
+
+  getDoomDebugState() {
+    return {
+      lookX: Number(this.doomLookX.toFixed(2)),
+      reaction: this.doomReaction,
+      reactionTimer: Number(this.doomReactionTimer.toFixed(2)),
+    };
   }
 
   addImpactMark(x, intensity = 1) {
@@ -95,6 +121,15 @@ export class BattleworldStage {
       p.life -= dt;
       if (p.life <= 0) this.dustParticles.splice(i, 1);
     }
+
+    // Smooth Dr. Doom throne gaze & reaction decay
+    this.doomLookX += (this.doomTargetLookX - this.doomLookX) * Math.min(1, dt * 5);
+    if (this.doomReactionTimer > 0) {
+      this.doomReactionTimer = Math.max(0, this.doomReactionTimer - dt);
+      if (this.doomReactionTimer <= 0) {
+        this.doomReaction = 'idle';
+      }
+    }
   }
 
   _drawPixelRift(ctx, cx, cy, len, stepY, color) {
@@ -110,6 +145,203 @@ export class BattleworldStage {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(px + 1, py, Math.ceil(len / segs) - 1, 1);
     }
+  }
+
+  _drawDoomThrone(ctx, cx, daisY) {
+    const t = this.time;
+    const reacting = this.doomReactionTimer > 0;
+    const isKO = this.doomReaction === 'ko' && reacting;
+    const maxDur = isKO ? 2.2 : 1.4;
+    const reactP = reacting ? Math.min(1, this.doomReactionTimer / maxDur) : 0;
+
+    // Subtle throne tremor during Super / K.O. reaction
+    const shakeX = reacting ? Math.round(Math.sin(t * 62) * 1.4 * reactP) : 0;
+    const shakeY = reacting ? Math.round(Math.cos(t * 74) * 1.0 * reactP) : 0;
+    const ox = Math.round(cx + shakeX);
+    const oy = Math.round(daisY + shakeY);
+
+    const breath = Math.sin(t * 2.6);
+    const bodyLift = Math.round(breath * 0.9);
+    const capeSway = Math.round(Math.sin(t * 2.8) * 2.2);
+    const eyeShift = Math.round(this.doomLookX * 2);
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+
+    // 1. Soft circular emerald radial backlight (replaces flat green rectangle!)
+    const auraR = reacting ? 64 + reactP * 24 : 44 + breath * 3;
+    const auraGrad = ctx.createRadialGradient(ox, oy - 24, 3, ox, oy - 24, auraR);
+    auraGrad.addColorStop(0, reacting ? 'rgba(134, 239, 172, 0.72)' : 'rgba(74, 222, 128, 0.36)');
+    auraGrad.addColorStop(0.45, reacting ? 'rgba(34, 197, 94, 0.36)' : 'rgba(22, 163, 74, 0.16)');
+    auraGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = auraGrad;
+    ctx.beginPath();
+    ctx.arc(ox, oy - 24, auraR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Stepped stone dais with gold trim & emerald runes
+    ctx.fillStyle = '#05080f';
+    ctx.fillRect(ox - 30, oy - 2, 60, 10);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(ox - 28, oy, 56, 6);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(ox - 24, oy - 4, 48, 4);
+    ctx.fillStyle = '#ca8a04';
+    ctx.fillRect(ox - 24, oy - 4, 48, 1);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(ox - 16, oy + 2, 6, 2);
+    ctx.fillRect(ox - 3, oy + 2, 6, 2);
+    ctx.fillRect(ox + 10, oy + 2, 6, 2);
+
+    // 3. Tall Gothic Dark-Stone Throne Backrest + Gold/Emerald Finials
+    ctx.fillStyle = '#05080f';
+    ctx.fillRect(ox - 18, oy - 54, 36, 50);
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(ox - 16, oy - 52, 32, 48);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(ox - 13, oy - 48, 26, 40);
+    // Gold vertical trim strips
+    ctx.fillStyle = '#ca8a04';
+    ctx.fillRect(ox - 16, oy - 52, 2, 48);
+    ctx.fillRect(ox + 14, oy - 52, 2, 48);
+    // Crown spires & glowing emerald throne gem
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(ox - 18, oy - 60, 5, 8);
+    ctx.fillRect(ox + 13, oy - 60, 5, 8);
+    ctx.fillRect(ox - 6, oy - 64, 12, 12);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(ox - 17, oy - 61, 3, 2);
+    ctx.fillRect(ox + 14, oy - 61, 3, 2);
+    ctx.fillRect(ox - 3, oy - 65, 6, 2);
+    ctx.fillStyle = reacting ? '#ecfdf5' : '#4ade80';
+    ctx.fillRect(ox - 2, oy - 59, 4, 4);
+
+    // 4. Gently billowing dark-teal cloak draped behind/beside throne
+    ctx.fillStyle = '#062c2b';
+    ctx.fillRect(ox - 14 + Math.round(capeSway * 0.4), oy - 36, 28, 30);
+    ctx.fillStyle = '#0f4c45';
+    ctx.fillRect(ox - 17 + capeSway, oy - 22, 10, 18);
+    ctx.fillRect(ox + 7 + Math.round(capeSway * 0.7), oy - 20, 9, 16);
+
+    // 5. Seated Dr. Doom Armored Body
+    // Silver greaves & boots resting firmly on dais
+    ctx.fillStyle = '#05080f';
+    ctx.fillRect(ox - 10, oy - 16, 8, 12);
+    ctx.fillRect(ox + 2, oy - 16, 8, 12);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(ox - 9, oy - 15, 6, 10);
+    ctx.fillRect(ox + 3, oy - 15, 6, 10);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(ox - 8, oy - 14, 2, 7);
+    ctx.fillRect(ox + 4, oy - 14, 2, 7);
+    // Knees / seated thighs
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(ox - 10, oy - 18, 8, 3);
+    ctx.fillRect(ox + 2, oy - 18, 8, 3);
+
+    // Dark-teal tunic + belt + breathing torso
+    ctx.fillStyle = '#052e26';
+    ctx.fillRect(ox - 9, oy - 34 + bodyLift, 18, 17);
+    ctx.fillStyle = '#0f766e';
+    ctx.fillRect(ox - 7, oy - 33 + bodyLift, 14, 15);
+    ctx.fillStyle = '#14b8a6';
+    ctx.fillRect(ox - 4, oy - 32 + bodyLift, 5, 9);
+    // Gold belt buckle
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(ox - 8, oy - 20 + bodyLift, 16, 3);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(ox - 2, oy - 20 + bodyLift, 4, 3);
+
+    // Shoulders & twin golden cloak clasps
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(ox - 13, oy - 34 + bodyLift, 5, 6);
+    ctx.fillRect(ox + 8, oy - 34 + bodyLift, 5, 6);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(ox - 12, oy - 33 + bodyLift, 3, 2);
+    ctx.fillRect(ox + 9, oy - 33 + bodyLift, 3, 2);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(ox - 6, oy - 33 + bodyLift, 3, 3);
+    ctx.fillRect(ox + 3, oy - 33 + bodyLift, 3, 3);
+
+    // Heavy carved throne armrests (drawn in front of lower legs edges)
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(ox - 21, oy - 22, 8, 18);
+    ctx.fillRect(ox + 13, oy - 22, 8, 18);
+    ctx.fillStyle = '#ca8a04';
+    ctx.fillRect(ox - 21, oy - 22, 8, 2);
+    ctx.fillRect(ox + 13, oy - 22, 8, 2);
+
+    // Left armored hand resting calmly on left armrest
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(ox - 17, oy - 25 + bodyLift, 6, 4);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(ox - 16, oy - 25 + bodyLift, 3, 2);
+
+    // Right armored arm raised holding floating spinning emerald energy orb
+    const handLift = reacting ? -5 : 0;
+    const armY = oy - 35 + bodyLift + handLift;
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(ox + 11, armY + 2, 5, 7);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(ox + 13, armY - 1, 6, 5);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(ox + 14, armY - 1, 3, 2);
+
+    // Floating spinning emerald energy orb
+    const orbX = ox + 17;
+    const orbY = armY - 8 + Math.round(Math.sin(t * 4.5) * 1.5);
+    const orbR = reacting ? 14 + reactP * 9 : 8 + Math.sin(t * 6) * 1.2;
+    const orbGrad = ctx.createRadialGradient(orbX, orbY, 1, orbX, orbY, orbR);
+    orbGrad.addColorStop(0, '#ecfdf5');
+    orbGrad.addColorStop(0.35, reacting ? '#86efac' : '#4ade80');
+    orbGrad.addColorStop(0.7, 'rgba(34, 197, 94, 0.35)');
+    orbGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = orbGrad;
+    ctx.beginPath();
+    ctx.arc(orbX, orbY, orbR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 4 orbiting pixel sparks around the orb
+    for (let i = 0; i < 4; i++) {
+      const a = t * (reacting ? 9.5 : 4.2) + (i * Math.PI) / 2;
+      const sx = Math.round(orbX + Math.cos(a) * (reacting ? 9 : 6));
+      const sy = Math.round(orbY + Math.sin(a) * (reacting ? 6 : 4));
+      ctx.fillStyle = i % 2 === 0 ? '#ecfdf5' : '#4ade80';
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+
+    // Expanding circular shockwave flare during Super / K.O. reaction!
+    if (reacting) {
+      const waveP = 1 - reactP;
+      ctx.strokeStyle = isKO ? '#ecfdf5' : '#86efac';
+      ctx.globalAlpha = (1 - waveP) * 0.85;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(orbX, orbY, 8 + waveP * 44, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // 6. Hooded Head, Silver Iron Mask & Fighter-Tracking Emerald Eyes!
+    const hy = oy - 47 + bodyLift;
+    ctx.fillStyle = '#052e26';
+    ctx.fillRect(ox - 7, hy, 14, 13);
+    ctx.fillStyle = '#0f766e';
+    ctx.fillRect(ox - 6, hy + 1, 12, 11);
+    // Silver iron face mask inside deep hood shadow
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(ox - 4, hy + 3, 8, 9);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(ox - 3, hy + 4, 6, 7);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(ox - 2, hy + 4, 2, 5);
+    // Glowing emerald eyes tracking (f1.x + f2.x) / 2!
+    const eyeCol = reacting ? '#ecfdf5' : '#4ade80';
+    ctx.fillStyle = eyeCol;
+    ctx.fillRect(ox - 3 + eyeShift, hy + 6, 2, 1);
+    ctx.fillRect(ox + 1 + eyeShift, hy + 6, 2, 1);
+
+    ctx.restore();
   }
 
   _drawPixelFortress(ctx, camOffsetPx) {
@@ -144,48 +376,8 @@ export class BattleworldStage {
       ctx.fillRect(sx - 1, baseY - Math.floor(h * 0.56), 2, 10);
     }
 
-    // Glowing emerald fortress core (stepped pixel diamond)
-    const pulse = Math.floor(this.time * 5) % 2;
-    ctx.fillStyle = '#0f3d23';
-    ctx.fillRect(cx - 16, baseY - 94, 32, 32);
-    ctx.fillStyle = pulse ? '#22c55e' : '#16a34a';
-    ctx.fillRect(cx - 12, baseY - 90, 24, 24);
-    ctx.fillStyle = '#86efac';
-    ctx.fillRect(cx - 6, baseY - 84, 12, 12);
-    ctx.fillStyle = '#ecfdf5';
-    ctx.fillRect(cx - 2, baseY - 80, 4, 4);
-
-    // Throne balcony & Dr. Doom watching over Battleworld (real sprite silhouette)
-    ctx.fillStyle = '#0b1120';
-    ctx.fillRect(cx - 26, baseY - 68, 52, 6);
-    const doomImg = spriteLoader.getCutscene('doom');
-    if (doomImg && doomImg.naturalWidth > 0 && doomImg.naturalHeight > 0) {
-      const targetH = 44;
-      const ratio = doomImg.naturalWidth / doomImg.naturalHeight;
-      const dw = Math.round(targetH * ratio);
-      const dx = Math.round(cx - dw * 0.5);
-      const dy = Math.round(baseY - 66 - targetH + Math.sin(this.time * 2.1) * 1.2);
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.globalAlpha = 0.72;
-      ctx.drawImage(doomImg, dx, dy, dw, targetH);
-      // Atmospheric dark shading tint so he sits naturally on the distant citadel
-      ctx.globalAlpha = 0.42;
-      drawPixelCanvasTinted(ctx, doomImg, 0, 0, doomImg.naturalWidth, doomImg.naturalHeight, dx, dy, dw, targetH, '#050814');
-      ctx.restore();
-      // Subtle 1px glowing emerald eyes watching the battle
-      ctx.fillStyle = '#4ade80';
-      ctx.fillRect(cx + 3, dy + 5, 2, 1);
-      ctx.fillRect(cx + 6, dy + 5, 2, 1);
-    } else {
-      ctx.fillStyle = '#14532d';
-      ctx.fillRect(cx - 8, baseY - 86, 16, 18);
-      ctx.fillStyle = '#052e16';
-      ctx.fillRect(cx - 6, baseY - 92, 12, 8);
-      ctx.fillStyle = '#4ade80';
-      ctx.fillRect(cx - 3, baseY - 86, 2, 1);
-      ctx.fillRect(cx + 1, baseY - 86, 2, 1);
-    }
+    // Throne balcony & animated seated Dr. Doom watching over Battleworld
+    this._drawDoomThrone(ctx, cx, baseY - 68);
 
     // Tattered animated emerald pixel banners
     const sway = Math.floor(Math.sin(this.time * 3) * 2);
