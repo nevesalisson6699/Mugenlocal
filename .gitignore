@@ -1,0 +1,29 @@
+# OS & Editor junk
+Thumbs.db
+.DS_Store
+desktop.ini
+*.log
+*.tmp
+.vscode/
+.idea/
+
+# Optional local tooling / scratch
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+
+# Heavy local sprite references / templates (keep only lightweight motion_profile.json)
+assets/sprites/PixelPlanet/__MACOSX/
+assets/sprites/PixelPlanet/
+assets/sprites/_incoming/
+assets/sprites/_templates/move_4x4/reference/
+assets/sprites/_templates/move_4x4/qwen_generated/
+assets/sprites/_templates/move_4x4/spritesheet/
+assets/sprites/Brawler-Girl/
+assets/sprites/Enemy-Punk/
+assets/Aseprite/
+assets/Previews/
+assets/Spritesheets/
+assets/Stage Layers/
+/sprites/

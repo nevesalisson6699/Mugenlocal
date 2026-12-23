@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "fighters": {
+    "goku": {
+      "idle": true,
+      "portrait": true,
+      "sheet": false,
+      "meta": false
+    },
+    "naruto": {
+      "idle": true,
+      "portrait": true,
+      "sheet": false,
+      "meta": false
+    },
+    "luffy": {
+      "idle": true,
+      "portrait": true,
+      "sheet": false,
+      "meta": false
+    },
+    "hulk": {
+      "idle": true,
+      "portrait": true,
+      "sheet": false,
+      "meta": false
+    },
+    "salsicha": {
+      "idle": true,
+      "portrait": true,
+      "sheet": false,
+      "meta": false
+    },
+    "scooby": {
+      "idle": true,
+      "portrait": true,
+      "sheet": false,
+      "meta": false
+    },
+    "sonic": {
+      "idle": true,
+      "portrait": true,
+      "sheet": false,
+      "meta": false
+    },
+    "mario": {
+      "idle": true,
+      "portrait": true,
+      "sheet": false,
+      "meta": false
+    },
+    "vegeta": {
+      "idle": true,
+      "portrait": true,
+      "sheet": false,
+      "meta": false
+    },
+    "kakashi": {
+      "idle": true,
+      "portrait": true,
+      "sheet": false,
+      "meta": false
+    },
+    "sasuke": {
+      "idle": true,
+      "portrait": true,
+      "sheet": false,
+      "meta": false
+    },
+    "kuririn": {
+      "idle": true,
+      "portrait": true,
+      "sheet": false,
+      "meta": false
+    },
+    "saitama": {
+      "idle": true,
+      "portrait": true,
+      "sheet": false,
+      "meta": false
+    },
+    "spiderman": {
+      "idle": true,
+      "portrait": true,
+      "sheet": false,
+      "meta": false
+    },
+    "deadpool": {
+      "idle": true,
+      "portrait": true,
+      "sheet": false,
+      "meta": false
+    },
+    "raphael": {
+      "idle": true,
+      "portrait": true,
+      "sheet": false,
+      "meta": false
+    },
+    "doom": {
+      "idle": true,
+      "portrait": true,
+      "cutscene": true,
+      "cutsceneLayers": {
+        "cape": "doom_cape.png",
+        "body": "doom_body.png",
+        "head": "doom_head.png",
+        "cast": "cutscene_cast.png"
+      },
+      "sheet": false,
+      "meta": false
+    }
+  },
+  "planets": {
+    "ice": "ice.png",
+    "earth": "earth.png",
+    "crimson": "crimson.png",
+    "desert": "desert.png",
+    "ringed": "ringed.png",
+    "volcanic": "volcanic.png",
+    "battleworld_core": "battleworld_core.png",
+    "void_planet": "void_planet.png",
+    "namek_planet": "namek_planet.png",
+    "gamma_planet": "gamma_planet.png",
+    "cyber_planet": "cyber_planet.png"
+  }
+}

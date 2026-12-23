@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MUGEN: BATTLEWORLD (v0.5 Beta)</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="game-canvas" width="512" height="288"></canvas>
+
+    <!-- MAIN MENU (Classic Arcade / MUGEN Title Screen) -->
+    <section id="screen-menu" class="ui-screen hidden">
+      <button id="btn-fullscreen-menu" class="fullscreen-btn" title="Alternar Tela Cheia (F11)">⛶ TELA CHEIA</button>
+
+      <div class="title-block">
+        <div class="logo-plate">
+          <div class="logo-sub">BATTLEWORLD</div>
+          <h1 class="game-logo">MUGEN<span>!</span></h1>
+        </div>
+      </div>
+
+      <nav class="menu-stack" id="main-menu-nav">
+        <button id="btn-play" class="arcade-btn primary is-focused">NOVO JOGO</button>
+        <button id="btn-options" class="arcade-btn">OPÇÕES</button>
+        <button id="btn-replay-cutscene" class="arcade-btn ghost">REVER CUTSCENE</button>
+      </nav>
+
+      <div class="menu-bottom-bar">
+        <div class="footer-hint">W/S MOVER • ENTER/J CONFIRMAR • F2 HITBOX • F11 FULLSCREEN</div>
+        <div id="menu-version-footer" class="corner-version">v0.5.0-beta</div>
+      </div>
+    </section>
+
+    <!-- MODE SELECT -->
+    <section id="screen-mode" class="ui-screen hidden">
+      <div class="panel-header">
+        <h2>SELECIONE O MODO</h2>
+        <button id="btn-mode-back" class="mini-btn">← VOLTAR</button>
+      </div>
+
+      <div class="mode-cards">
+        <button id="btn-mode-ai" class="mode-card p1-accent">
+          <div class="mode-tag playable">1P vs CPU</div>
+          <h3>CONTRA A IA</h3>
+          <p>Melhor de 3 rounds contra a máquina no Mundo Bélico.</p>
+          <span class="mode-meta">JOGAR ▶</span>
+        </button>
+
+        <button id="btn-mode-local" class="mode-card p2-accent">
+          <div class="mode-tag playable-red">P1 vs P2</div>
+          <h3>LOCAL 2P</h3>
+          <p>Dois jogadores no mesmo PC ou 2 controles USB/Bluetooth.</p>
+          <span class="mode-meta">JOGAR ▶</span>
+        </button>
+
+        <button id="btn-mode-online" class="mode-card online-card">
+          <div class="mode-tag soon">EM BREVE</div>
+          <h3>ONLINE</h3>
+          <p>Lobby P2P com código de sala preparado para a próxima fase.</p>
+          <span class="mode-meta">STUB P2P</span>
+        </button>
+      </div>
+
+      <div class="ai-diff-bar">
+        <span>DIFICULDADE CPU:</span>
+        <div class="seg-group" id="mode-diff-group">
+          <button class="seg-btn" data-diff="easy">FÁCIL</button>
+          <button class="seg-btn active" data-diff="normal">NORMAL</button>
+          <button class="seg-btn" data-diff="hard">DIFÍCIL</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRE-SELECTION CONTROLS TUTORIAL -->
+    <section id="screen-tutorial" class="ui-screen hidden">
+      <div class="panel-header">
+        <button id="btn-tutorial-back" class="mini-btn">← VOLTAR</button>
+        <h2>COMANDOS DE COMBATE</h2>
+        <span id="tutorial-mode-badge" class="badge-pill">1P vs CPU</span>
+      </div>
+
+      <div class="tutorial-grid">
+        <!-- P1 Controls -->
+        <div class="tut-panel p1-border">
+          <div class="tut-title"><span>1P</span> TECLADO</div>
+
+          <div class="tut-row">
+            <div class="key-cluster">
+              <kbd class="kbd-key">W</kbd>
+              <div class="key-line">
+                <kbd class="kbd-key">A</kbd>
+                <kbd class="kbd-key">S</kbd>
+                <kbd class="kbd-key">D</kbd>
+              </div>
+            </div>
+            <div class="tut-desc">
+              <strong>MOVER / PULAR / AGACHAR</strong>
+              <span>Segure <em>← para trás</em> para defender • <kbd class="kbd-key mini">ESC</kbd> Pausa</span>
+            </div>
+          </div>
+
+          <div class="tut-row">
+            <kbd class="kbd-key space-key">ESPAÇO</kbd>
+            <div class="tut-desc">
+              <strong>CARREGAR ENERGIA</strong>
+              <span>Segure para encher a barra de Especial até <em>100%</em></span>
+            </div>
+          </div>
+
+          <div class="tut-attacks">
+            <div class="atk-chip atk-light"><kbd class="kbd-key">J</kbd><span>LEVE</span></div>
+            <div class="atk-chip atk-med"><kbd class="kbd-key">I</kbd><span>MÉDIO<br><small>W/S+I ANTIAÉREO</small></span></div>
+            <div class="atk-chip atk-heavy"><kbd class="kbd-key">K</kbd><span>PESADO</span></div>
+            <div class="atk-chip atk-spec"><kbd class="kbd-key">L</kbd><span>ESPECIAL</span></div>
+            <div class="atk-chip atk-super"><kbd class="kbd-key">P</kbd><span>SUPER<br><small>100% BARRA</small></span></div>
+          </div>
+        </div>
+
+        <!-- P2 / Gamepad Controls -->
+        <div class="tut-panel p2-border" id="tut-panel-secondary">
+          <div class="tut-title red-title"><span id="tut-sec-tag">2P</span> <span id="tut-sec-heading">TECLADO 2P &amp; CONTROLE</span></div>
+
+          <div class="tut-sub-block" id="tut-p2-keys">
+            <div class="tut-sub-label">LOCAL 2P (TECLADO)</div>
+            <div class="tut-compact-line"><kbd class="kbd-key mini">←↑↓→</kbd> Mover &nbsp;•&nbsp; <kbd class="kbd-key mini">Num0 / Shift Dir</kbd> Carregar</div>
+            <div class="tut-compact-line">
+              <kbd class="kbd-key mini">1 / N</kbd> Leve &nbsp;
+              <kbd class="kbd-key mini">2 / M</kbd> Médio &nbsp;
+              <kbd class="kbd-key mini">3 / ,</kbd> Pesado
+            </div>
+            <div class="tut-compact-line">
+              <kbd class="kbd-key mini">4 / .</kbd> Especial &nbsp;•&nbsp;
+              <kbd class="kbd-key mini gold">5 / /</kbd> SUPER
+            </div>
+          </div>
+
+          <div class="tut-sub-block">
+            <div class="tut-sub-label">GAMEPAD (P1 / P2)</div>
+            <div class="tut-compact-line"><kbd class="kbd-key mini">D-Pad / Analógico</kbd> Mover &amp; Defender</div>
+            <div class="tut-compact-line">
+              <kbd class="kbd-key mini">X/□</kbd> Leve &nbsp;
+              <kbd class="kbd-key mini">A/✕</kbd> Médio &nbsp;
+              <kbd class="kbd-key mini">Y/△</kbd> Pesado &nbsp;
+              <kbd class="kbd-key mini">B/○</kbd> Especial
+            </div>
+            <div class="tut-compact-line">
+              <kbd class="kbd-key mini">LB / LT</kbd> Carregar &nbsp;•&nbsp;
+              <kbd class="kbd-key mini gold">RB / RT</kbd> SUPER &nbsp;•&nbsp;
+              <kbd class="kbd-key mini">START</kbd> Pausa
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tut-footer">
+        <button id="btn-tutorial-continue" class="arcade-btn primary tut-continue-btn">CONTINUAR ▶</button>
+        <div class="footer-hint">ENTER / ESPAÇO / A PARA AVANÇAR</div>
+      </div>
+    </section>
+
+    <!-- ONLINE LOBBY (STUB) -->
+    <section id="screen-online" class="ui-screen hidden">
+      <div class="panel-header">
+        <h2>SALA ONLINE P2P</h2>
+        <button id="btn-online-back" class="mini-btn">← VOLTAR</button>
+      </div>
+
+      <div class="online-box">
+        <div class="online-banner">
+          ⚠ Modo Online P2P em desenvolvimento — chega em breve
+        </div>
+
+        <label class="field-label" for="input-room-code">CÓDIGO DA SALA</label>
+        <div class="room-row">
+          <input id="input-room-code" type="text" maxlength="10" placeholder="EX: BW-7X4K" autocomplete="off" />
+          <button id="btn-online-join" class="arcade-btn">ENTRAR</button>
+        </div>
+
+        <button id="btn-online-create" class="arcade-btn primary full-w">CRIAR SALA P2P</button>
+
+        <div id="online-status" class="online-status">
+          Status: aguardando implementação P2P
+        </div>
+      </div>
+    </section>
+
+    <!-- CHARACTER SELECT (CLASSIC MUGEN ARCADE GRID) -->
+    <section id="screen-select" class="ui-screen hidden">
+      <div class="select-topbar">
+        <button id="btn-select-back" class="mini-btn">← VOLTAR</button>
+        <h2 id="select-title">ESCOLHA SEU LUTADOR</h2>
+        <div class="topbar-right">
+          <button id="btn-select-tutorial" class="mini-btn" title="Ver comandos">? CONTROLES</button>
+          <span id="select-mode-badge" class="badge-pill">1P vs CPU</span>
+        </div>
+      </div>
+
+      <div class="select-layout">
+        <!-- P1 Portrait & Stats -->
+        <aside class="fighter-preview p1-side">
+          <div class="side-label p1-tag">1P</div>
+          <canvas id="portrait-p1" width="96" height="108"></canvas>
+          <div class="fighter-meta">
+            <div class="fighter-nameplate p1-plate">
+              <h3 id="p1-name">GOKU</h3>
+            </div>
+            <div id="p1-universe" class="universe-tag">Universo Dragon</div>
+            <div class="stat-list" id="p1-stats"></div>
+            <div class="moves-list" id="p1-moves"></div>
+          </div>
+        </aside>
+
+        <!-- Central MUGEN 4x4 Roster Grid -->
+        <main class="roster-center">
+          <div class="roster-frame">
+            <div id="roster-grid" class="roster-grid"></div>
+          </div>
+          <div class="select-actions">
+            <button id="btn-random-pick" class="arcade-btn random-btn" title="Escolher lutadores aleatórios">? ALEATÓRIO</button>
+            <button id="btn-start-match" class="arcade-btn primary start-fight-btn">
+              LUTAR!
+            </button>
+          </div>
+          <div id="select-status" class="select-status">
+            P1: W/A/S/D + J • P2: Setas + Num1/N
+          </div>
+        </main>
+
+        <!-- P2 / CPU Portrait & Stats -->
+        <aside class="fighter-preview p2-side">
+          <div class="side-label p2-tag" id="p2-side-label">CPU</div>
+          <canvas id="portrait-p2" width="96" height="108"></canvas>
+          <div class="fighter-meta">
+            <div class="fighter-nameplate p2-plate">
+              <h3 id="p2-name">HULK</h3>
+            </div>
+            <div id="p2-universe" class="universe-tag">Universo Gama</div>
+            <div class="stat-list" id="p2-stats"></div>
+            <div class="moves-list" id="p2-moves"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- VICTORY MODAL (z-index: 30) -->
+    <div id="victory-modal" class="modal-overlay hidden">
+      <div class="modal-card victory-modal">
+        <canvas id="portrait-winner" width="96" height="108"></canvas>
+        <div class="victory-info">
+          <div class="win-ribbon">VENCEDOR!</div>
+          <h2 id="winner-name">GOKU</h2>
+          <div id="winner-universe" class="universe-tag">Universo Dragon</div>
+          <blockquote id="winner-quote">“Você é bem forte!”</blockquote>
+          <div id="winner-stats" class="victory-stats"></div>
+          <div class="victory-actions">
+            <button id="btn-rematch" class="arcade-btn primary">REVANCHE</button>
+            <button id="btn-victory-select" class="arcade-btn">LUTADORES</button>
+            <button id="btn-victory-menu" class="arcade-btn ghost">MENU</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAUSE MODAL (z-index: 40) -->
+    <div id="pause-modal" class="modal-overlay hidden">
+      <div class="modal-card narrow-modal">
+        <h2>PAUSA</h2>
+        <div class="menu-stack">
+          <button id="btn-pause-resume" class="arcade-btn primary">CONTINUAR</button>
+          <button id="btn-pause-restart" class="arcade-btn">REINICIAR</button>
+          <button id="btn-pause-tutorial" class="arcade-btn">CONTROLES</button>
+          <button id="btn-pause-options" class="arcade-btn">OPÇÕES</button>
+          <button id="btn-pause-select" class="arcade-btn">LUTADORES</button>
+          <button id="btn-pause-menu" class="arcade-btn ghost">MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- OPTIONS MODAL (z-index: 50) -->
+    <div id="options-modal" class="modal-overlay hidden">
+      <div class="modal-card wide-modal">
+        <div class="panel-header">
+          <h2>OPÇÕES</h2>
+          <button id="btn-options-close" class="mini-btn">✕ FECHAR</button>
+        </div>
+
+        <div class="options-grid">
+          <div class="opt-col">
+            <h3>ÁUDIO</h3>
+            <label class="slider-row">
+              <span>Volume Geral</span>
+              <input id="opt-vol-master" type="range" min="0" max="100" value="75" />
+              <strong id="opt-vol-master-val">75%</strong>
+            </label>
+            <label class="slider-row">
+              <span id="opt-vol-sfx-label">Efeitos Especiais (SFX)</span>
+              <input id="opt-vol-sfx" type="range" min="0" max="100" value="85" />
+              <strong id="opt-vol-sfx-val">85%</strong>
+            </label>
+            <label class="slider-row">
+              <span>Música (Trilha)</span>
+              <input id="opt-vol-music" type="range" min="0" max="100" value="45" />
+              <strong id="opt-vol-music-val">45%</strong>
+            </label>
+
+            <h3>JOGABILIDADE</h3>
+            <div class="opt-row">
+              <span>Dificuldade da IA</span>
+              <div class="seg-group" id="opt-diff-group">
+                <button class="seg-btn" data-diff="easy">FÁCIL</button>
+                <button class="seg-btn active" data-diff="normal">NORMAL</button>
+                <button class="seg-btn" data-diff="hard">DIFÍCIL</button>
+              </div>
+            </div>
+            <label class="toggle-row">
+              <input id="opt-show-fps" type="checkbox" checked />
+              <span>Mostrar contador de FPS</span>
+            </label>
+            <label class="toggle-row">
+              <input id="opt-debug-hitboxes" type="checkbox" />
+              <span>Debug Hitboxes (tecla F2)</span>
+            </label>
+            <button id="btn-fullscreen-opt" class="mini-btn" style="margin-top:6px;">⛶ TELA CHEIA (F11)</button>
+          </div>
+
+          <div class="opt-col">
+            <h3>CONTROLES</h3>
+            <div class="controls-box">
+              <div><strong>Teclado P1:</strong> <code>WASD</code> Mover • <code>ESPAÇO</code> Carregar • <code>J</code> Leve • <code>I</code> Médio (<code>W/S+I</code> Antiaéreo) • <code>K</code> Pesado • <code>L</code> Especial • <code>P</code> SUPER • <code>ESC</code> Pause</div>
+              <div><strong>Teclado P2:</strong> <code>Setas</code> Mover • <code>Num0/Shift Dir</code> Carregar • <code>Num1/N</code> Leve • <code>Num2/M</code> Médio • <code>Num3/,</code> Pesado • <code>Num4/.</code> Especial • <code>Num5//</code> SUPER</div>
+              <div><strong>Especial Alt.:</strong> <code>↓ → + Ataque</code></div>
+              <div><strong>Gamepad (1/2):</strong> D-Pad/Analógico • <code>X/□</code> Leve • <code>A/✕</code> Médio • <code>Y/△</code> Pesado • <code>B/○</code> Especial • <code>LB/LT</code> Carregar • <code>RB/RT</code> SUPER • <code>Start</code> Pause</div>
+              <div id="gamepad-status" class="gamepad-status">Controles conectados: nenhum detectado</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
