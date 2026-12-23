@@ -312,6 +312,11 @@ export class SpriteLoader {
     return Boolean(rec && rec.ready);
   }
 
+  hasRegisteredSheet(fighterId) {
+    const entry = this.registered.get(fighterId);
+    return Boolean(entry && entry.sheet && entry.meta);
+  }
+
   getLastAnimState(fighterId) {
     return this.lastAnimState.get(fighterId) || null;
   }
@@ -342,7 +347,8 @@ export class SpriteLoader {
     const fw = grid && rec.image.naturalWidth ? Math.floor(rec.image.naturalWidth / cols) : (meta.frameW || 64);
     const fh = grid && rec.image.naturalHeight ? Math.floor(rec.image.naturalHeight / rows) : (meta.frameH || 64);
     const anchorY = typeof meta.anchorY === 'number' ? meta.anchorY : fh;
-    const drawScale = (meta.scale || 2.4) * scaleMult;
+    const requestedScale = Number.isFinite(meta.scale) && meta.scale > 0 ? meta.scale : 2.4;
+    const drawScale = Math.min(requestedScale * scaleMult, 176 / Math.max(1, fh));
 
     const desiredKey = mapStateToAnim(state);
     const anims = meta.animations || {};

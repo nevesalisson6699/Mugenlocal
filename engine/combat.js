@@ -90,6 +90,7 @@ export class CombatSystem {
       radius: p.radius,
       color: p.color,
       coreColor: p.coreColor,
+      shape: p.shape,
       tier: p.tier || 'light',
       life: p.life || 2.0,
       move,
@@ -118,6 +119,8 @@ export class CombatSystem {
   spawnShockwave(owner, move) {
     const x = owner.x + owner.facing * 72;
     const y = owner.y - 82;
+    const waveColor = move.shockwaveColor || '#86efac';
+    const waveCore = move.shockwaveCore || '#ffffff';
     this.shockwaves.push({
       owner,
       x,
@@ -125,18 +128,20 @@ export class CombatSystem {
       dir: owner.facing,
       radius: 26,
       maxRadius: move.shockwaveRadius || 210,
+      color: waveColor,
+      coreColor: waveCore,
       life: 0.42,
       maxLife: 0.42,
       hasHit: false,
       move,
     });
 
-    // Cancel light enemy projectiles caught in Hulk's Thunderclap!
+    // Cancel light projectiles caught in the shockwave.
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
       if (pr.owner !== owner && pr.tier === 'light' && Math.hypot(pr.x - x, pr.y - y) < 260) {
-        this._spawnSparks(pr.x, pr.y, '#86efac', 14);
-        this.callouts.push({ x: pr.x, y: pr.y - 24, text: 'ANULADO!', color: '#86efac', life: 0.7 });
+        this._spawnSparks(pr.x, pr.y, waveColor, 14);
+        this.callouts.push({ x: pr.x, y: pr.y - 24, text: 'ANULADO!', color: waveColor, life: 0.7 });
         this.projectiles.splice(i, 1);
       }
     }
@@ -334,6 +339,7 @@ export class CombatSystem {
     const isSuperMove =
       attacker.state === STATE.ATTACK_SUPER ||
       move.kind === 'super_beam' ||
+      move.kind === 'super_projectile' ||
       move.kind === 'seismic_slam' ||
       move.kind === 'doom_pillars' ||
       move.kind === 'ultra_barrage' ||
@@ -594,15 +600,33 @@ export class CombatSystem {
       const py = Math.round(pr.y);
       const r = Math.round(pr.radius);
       const dir = pr.vx >= 0 ? 1 : -1;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(Math.atan2(pr.vy || 0, pr.vx) + (pr.shape === 'batarang' ? performance.now() * 0.012 : 0));
       ctx.fillStyle = pr.color;
-      ctx.fillRect(px - r, py - Math.round(r * 0.7), r * 2, Math.round(r * 1.4));
-      ctx.fillRect(px - Math.round(r * 0.7), py - r, Math.round(r * 1.4), r * 2);
-      // Stepped pixel tail
-      ctx.fillRect(px - dir * (r + 36), py - Math.round(r * 0.45), 38, Math.round(r * 0.9));
-      ctx.fillRect(px - dir * (r + 70), py - Math.round(r * 0.22), 36, Math.round(r * 0.44));
-      ctx.fillStyle = pr.coreColor;
-      ctx.fillRect(px - Math.round(r * 0.55), py - Math.round(r * 0.55), Math.round(r * 1.1), Math.round(r * 1.1));
-      ctx.fillRect(px - dir * (r + 22), py - Math.round(r * 0.2), 26, Math.round(r * 0.4));
+      if (pr.shape === 'orb') {
+        ctx.fillRect(-r * 0.65, -r, r * 1.3, r * 2);
+        ctx.fillRect(-r, -r * 0.65, r * 2, r * 1.3);
+        ctx.fillRect(-r * 0.42, -r * 1.2, r * 0.84, r * 2.4);
+        ctx.fillRect(-r * 1.2, -r * 0.42, r * 2.4, r * 0.84);
+        ctx.fillStyle = pr.coreColor;
+        ctx.fillRect(-r * 0.42, -r * 0.42, r * 0.84, r * 0.84);
+      } else if (pr.shape === 'batarang') {
+        ctx.fillRect(-r * 1.6, -r * 0.3, r * 3.2, r * 0.6);
+        ctx.fillRect(-r * 1.1, -r * 0.9, r * 0.65, r * 0.7);
+        ctx.fillRect(r * 0.45, r * 0.2, r * 0.65, r * 0.7);
+        ctx.fillStyle = pr.coreColor;
+        ctx.fillRect(-r * 0.25, -r * 0.25, r * 0.5, r * 0.5);
+      } else {
+        ctx.fillRect(-r, -Math.round(r * 0.7), r * 2, Math.round(r * 1.4));
+        ctx.fillRect(-Math.round(r * 0.7), -r, Math.round(r * 1.4), r * 2);
+        ctx.fillRect(-dir * (r + 36), -Math.round(r * 0.45), 38, Math.round(r * 0.9));
+        ctx.fillRect(-dir * (r + 70), -Math.round(r * 0.22), 36, Math.round(r * 0.44));
+        ctx.fillStyle = pr.coreColor;
+        ctx.fillRect(-Math.round(r * 0.55), -Math.round(r * 0.55), Math.round(r * 1.1), Math.round(r * 1.1));
+        ctx.fillRect(-dir * (r + 22), -Math.round(r * 0.2), 26, Math.round(r * 0.4));
+      }
+      ctx.restore();
     }
 
     // Pixel-art Beams (Super Kamehameha)
@@ -636,10 +660,10 @@ export class CombatSystem {
       const y = Math.round(sw.y);
       ctx.save();
       ctx.globalAlpha = a;
-      ctx.strokeStyle = '#86efac';
+      ctx.strokeStyle = sw.color;
       ctx.lineWidth = 8;
       ctx.strokeRect(x - r, y - Math.round(r * 0.72), r * 2, Math.round(r * 1.44));
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = sw.coreColor;
       ctx.lineWidth = 4;
       ctx.strokeRect(x - Math.round(r * 0.78), y - Math.round(r * 0.54), Math.round(r * 1.56), Math.round(r * 1.08));
       ctx.restore();

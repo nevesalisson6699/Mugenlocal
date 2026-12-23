@@ -1,37 +1,37 @@
 {
-  "version": 1,
+  "version": 2,
   "fighters": {
     "goku": {
       "idle": true,
       "portrait": true,
-      "sheet": false,
-      "meta": false
+      "sheet": true,
+      "meta": true
     },
     "naruto": {
       "idle": true,
       "portrait": true,
-      "sheet": false,
-      "meta": false
+      "sheet": true,
+      "meta": true
     },
     "luffy": {
       "idle": true,
       "portrait": true,
-      "sheet": false,
-      "meta": false
+      "sheet": true,
+      "meta": true
     },
     "hulk": {
       "idle": true,
       "portrait": true,
-      "sheet": false,
-      "meta": false
+      "sheet": true,
+      "meta": true
     },
-    "salsicha": {
+    "superman": {
       "idle": true,
       "portrait": true,
-      "sheet": false,
-      "meta": false
+      "sheet": true,
+      "meta": true
     },
-    "scooby": {
+    "kratos": {
       "idle": true,
       "portrait": true,
       "sheet": false,
@@ -46,32 +46,32 @@
     "mario": {
       "idle": true,
       "portrait": true,
-      "sheet": false,
-      "meta": false
+      "sheet": true,
+      "meta": true
     },
     "vegeta": {
       "idle": true,
       "portrait": true,
-      "sheet": false,
-      "meta": false
+      "sheet": true,
+      "meta": true
     },
     "kakashi": {
       "idle": true,
       "portrait": true,
-      "sheet": false,
-      "meta": false
+      "sheet": true,
+      "meta": true
     },
     "sasuke": {
       "idle": true,
       "portrait": true,
-      "sheet": false,
-      "meta": false
+      "sheet": true,
+      "meta": true
     },
-    "kuririn": {
+    "frieza": {
       "idle": true,
       "portrait": true,
-      "sheet": false,
-      "meta": false
+      "sheet": true,
+      "meta": true
     },
     "saitama": {
       "idle": true,
@@ -82,33 +82,14 @@
     "spiderman": {
       "idle": true,
       "portrait": true,
-      "sheet": false,
-      "meta": false
+      "sheet": true,
+      "meta": true
     },
-    "deadpool": {
+    "batman": {
       "idle": true,
       "portrait": true,
-      "sheet": false,
-      "meta": false
-    },
-    "raphael": {
-      "idle": true,
-      "portrait": true,
-      "sheet": false,
-      "meta": false
-    },
-    "doom": {
-      "idle": true,
-      "portrait": true,
-      "cutscene": true,
-      "cutsceneLayers": {
-        "cape": "doom_cape.png",
-        "body": "doom_body.png",
-        "head": "doom_head.png",
-        "cast": "cutscene_cast.png"
-      },
-      "sheet": false,
-      "meta": false
+      "sheet": true,
+      "meta": true
     },
     "striker": {
       "idle": false,
@@ -127,6 +108,25 @@
       "portrait": true,
       "sheet": true,
       "meta": true
+    },
+    "doom": {
+      "idle": true,
+      "portrait": true,
+      "sheet": true,
+      "meta": true,
+      "cutscene": true,
+      "cutsceneLayers": {
+        "cape": "doom_cape.png",
+        "body": "doom_body.png",
+        "head": "doom_head.png",
+        "cast": "cutscene_cast.png"
+      }
+    }
+  },
+  "easterEggs": {
+    "deadpool": {
+      "host": "host.png",
+      "portrait": "portrait.png"
     }
   },
   "planets": {

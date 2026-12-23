@@ -955,6 +955,7 @@ body {
 }
 
 .slot-tile.boss-slot {
+  grid-column: span 2;
   border: 3px solid #22c55e;
   background: linear-gradient(155deg, #052e16 0%, #0f172a 80%) !important;
 }
@@ -1291,4 +1292,110 @@ body {
   flex-wrap: wrap;
   gap: 10px;
   margin-top: 6px;
+}
+
+.deadpool-egg {
+  position: absolute;
+  z-index: 31;
+  right: clamp(8px, 2vw, 22px);
+  bottom: clamp(8px, 2vh, 18px);
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  width: min(440px, 92vw);
+  opacity: 0;
+  transform: translateX(120%);
+  pointer-events: none;
+}
+
+.deadpool-egg.is-visible {
+  animation: deadpoolSlideIn 0.48s steps(6, end) forwards;
+}
+
+.deadpool-egg-figure {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+}
+
+.deadpool-egg-host {
+  display: block;
+  flex: 0 0 auto;
+  width: auto;
+  height: min(120px, 32vh);
+  max-width: 40px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.deadpool-egg-speech {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  background: #fff;
+  border: 3px solid #050810;
+  box-shadow: 4px 4px 0 #facc15;
+  color: #050810;
+}
+
+.deadpool-egg-speech::after {
+  content: "";
+  position: absolute;
+  left: -9px;
+  bottom: 12px;
+  width: 12px;
+  height: 12px;
+  background: #fff;
+  border-left: 3px solid #050810;
+  border-bottom: 3px solid #050810;
+  transform: rotate(45deg);
+}
+
+.deadpool-egg-trophy {
+  position: absolute;
+  right: -5px;
+  top: 34%;
+  display: grid;
+  width: 21px;
+  height: 21px;
+  place-items: center;
+  color: #d97706;
+  background: #facc15;
+  border: 2px solid #713f12;
+  box-shadow: 2px 2px 0 #fef08a;
+  font-size: 19px;
+  line-height: 1;
+  text-shadow: 1px 1px 0 #fef08a, 2px 2px 0 #713f12;
+}
+
+.deadpool-egg-quote {
+  font-family: monospace;
+  font-size: clamp(10px, 1.2vw, 13px);
+  font-weight: 900;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+@keyframes deadpoolSlideIn {
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (max-width: 620px) {
+  .deadpool-egg {
+    right: 7px;
+    bottom: 7px;
+    width: min(350px, 94vw);
+    gap: 6px;
+  }
+
+  .deadpool-egg-host {
+    height: min(96px, 25vh);
+  }
+
+  .deadpool-egg-speech {
+    padding: 7px 9px;
+  }
 }

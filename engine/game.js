@@ -26,6 +26,7 @@ export class BattleEngine {
     this.matchState = 'IDLE'; // 'INTRO' | 'FIGHT' | 'KO_SLOW' | 'ROUND_END' | 'MATCH_END'
     this.stateTimer = 0;
     this.roundNumber = 1;
+    this.matchWasDraw = false;
     this.roundTimer = ROUND_TIME;
     this.bannerText = '';
     this.bannerColor = '#facc15';
@@ -72,6 +73,7 @@ export class BattleEngine {
     this.f1.roundsWon = 0;
     this.f2.roundsWon = 0;
     this.roundNumber = 1;
+    this.matchWasDraw = false;
     this.paused = false;
     this.stage.reset();
     this._startRound();
@@ -209,12 +211,17 @@ export class BattleEngine {
       this.f1.update(dt, null, this.f2, this.stage, this.combat, this.audio, false);
       this.f2.update(dt, null, this.f1, this.stage, this.combat, this.audio, false);
       if (this.stateTimer <= 0) {
-        if (this.f1.roundsWon >= ROUNDS_TO_WIN || this.f2.roundsWon >= ROUNDS_TO_WIN) {
+        if (this.matchWasDraw) {
+          this.matchState = 'MATCH_END';
+          if (this.onMatchEnd) {
+            this.onMatchEnd({ winner: null, loser: null, draw: true, fighterA: this.f1, fighterB: this.f2 });
+          }
+        } else if (this.f1.roundsWon >= ROUNDS_TO_WIN || this.f2.roundsWon >= ROUNDS_TO_WIN) {
           this.matchState = 'MATCH_END';
           if (this.onMatchEnd) {
             const winner = this.f1.roundsWon >= ROUNDS_TO_WIN ? this.f1 : this.f2;
             const loser = winner === this.f1 ? this.f2 : this.f1;
-            this.onMatchEnd({ winner, loser });
+            this.onMatchEnd({ winner, loser, draw: false, fighterA: this.f1, fighterB: this.f2 });
           }
         } else {
           this.roundNumber += 1;
@@ -242,6 +249,7 @@ export class BattleEngine {
       // Double KO / Draw -> both get a point unless at match point
       this.f1.roundsWon = Math.min(ROUNDS_TO_WIN - 1, this.f1.roundsWon + 1);
       this.f2.roundsWon = Math.min(ROUNDS_TO_WIN - 1, this.f2.roundsWon + 1);
+      this.matchWasDraw = true;
     }
 
     this.matchState = 'ROUND_END';

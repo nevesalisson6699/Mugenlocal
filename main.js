@@ -1,5 +1,5 @@
 /**
- * MUGEN: BATTLEWORLD — Orquestrador Principal (v0.5.0-beta)
+ * MUGEN: BATTLEWORLD — Orquestrador Principal (v0.6.0-beta)
  */
 
 import { ROSTER, COMING_SOON_SLOTS, ROSTER_MAP } from './roster/index.js';
@@ -10,6 +10,7 @@ import { BattleEngine, FIXED_DT } from './engine/game.js';
 import { NetplayClient } from './engine/netplay.js';
 import { drawFighterPortrait } from './engine/charArt.js';
 import { spriteLoader } from './engine/spriteLoader.js';
+import { DeadpoolEasterEgg } from './engine/deadpoolEasterEgg.js';
 
 const SETTINGS_KEY = 'mugen_battleworld_settings';
 
@@ -18,7 +19,7 @@ const ctx = canvas.getContext('2d');
 ctx.imageSmoothingEnabled = false;
 
 // Kick off plug-and-play PNG sprite manifest load (empty manifest -> zero 404s)
-spriteLoader.init();
+const spriteManifestPromise = spriteLoader.init();
 
 const screens = {
   boot: document.getElementById('screen-boot'),
@@ -39,6 +40,8 @@ const audio = new AudioEngine();
 const cutscene = new CutsceneEngine(audio);
 const battle = new BattleEngine(audio);
 const netplay = new NetplayClient();
+const deadpoolEasterEgg = new DeadpoolEasterEgg();
+deadpoolEasterEgg.load();
 
 const app = {
   screen: 'BOOT', // BOOT | CUTSCENE | MENU | MODE | TUTORIAL | ONLINE | SELECT | BATTLE | VICTORY
@@ -49,7 +52,7 @@ const app = {
   mode: 'ai', // ai | local2p
   difficulty: 'normal',
   p1Index: 0, // goku
-  p2Index: 2, // hulk
+  p2Index: 3, // hulk
   lastWinnerDef: ROSTER[0],
   selectTurn: 0,
   animTime: 0,
@@ -158,6 +161,7 @@ fetch('./version.json')
 // Screen transitions
 function showScreen(name) {
   app.screen = name;
+  deadpoolEasterEgg.hide();
   closeAllModals();
   if (name !== 'TUTORIAL' || app.tutorialReturnTo !== 'pause') {
     battle.setPaused(false);
@@ -227,8 +231,30 @@ function syncOptionsUI() {
       : 'Controles conectados: nenhum detectado (pressione um botão do controle)';
 }
 
-// Build Classic MUGEN 4x3 Roster Grid (4 playable + ? Random + 7 Coming Soon)
+// Build the 5x4 roster grid, with Dr. Doom spanning the final two cells.
 const rosterGrid = document.getElementById('roster-grid');
+const ROSTER_POSITIONS = ROSTER.map((fighter, index) => ({
+  index,
+  row: Math.floor(index / 5),
+  column: index === 18 ? 4 : index % 5,
+}));
+
+function moveRosterSelection(index, dx, dy) {
+  const current = ROSTER_POSITIONS[index];
+  if (!current) return index;
+  const candidates = ROSTER_POSITIONS.filter((pos) => {
+    if (dx !== 0) return pos.row === current.row && (dx < 0 ? pos.column < current.column : pos.column > current.column);
+    return pos.column >= 0 && pos.row === current.row + dy;
+  });
+  if (candidates.length === 0) return index;
+  if (dx !== 0) {
+    candidates.sort((a, b) => dx < 0 ? b.column - a.column : a.column - b.column);
+    return candidates[0].index;
+  }
+  candidates.sort((a, b) => Math.abs(a.column - current.column) - Math.abs(b.column - current.column));
+  return candidates[0].index;
+}
+
 function renderRosterGrid() {
   rosterGrid.innerHTML = '';
 
@@ -237,6 +263,7 @@ function renderRosterGrid() {
     btn.className = 'slot-tile';
     if (f.isBoss) btn.classList.add('boss-slot');
     btn.dataset.fighterId = f.id;
+    if (f.isBoss) btn.style.gridColumn = 'span 2';
     if (idx === app.p1Index) btn.classList.add('p1-selected');
     if (idx === app.p2Index) btn.classList.add('p2-selected');
     btn.style.background = `linear-gradient(155deg, ${f.accentColor}40 0%, #0f172a 75%)`;
@@ -260,7 +287,7 @@ function renderRosterGrid() {
     img.alt = f.name;
     btn.appendChild(img);
 
-    if (f.isAnimated) {
+    if (spriteLoader.hasRegisteredSheet(f.id)) {
       const animBadge = document.createElement('span');
       animBadge.className = 'slot-badge-anim';
       animBadge.textContent = 'ANIM';
@@ -309,6 +336,10 @@ function renderRosterGrid() {
   });
 }
 
+spriteManifestPromise.then(() => {
+  if (app.screen === 'SELECT') renderRosterGrid();
+});
+
 function buildFighterCardHTML(def) {
   const stats = [
     ['FORÇA', def.stats.power],
@@ -345,6 +376,7 @@ function updateSelectInfo() {
 }
 
 function startBattle() {
+  deadpoolEasterEgg.hide();
   audio.unlock();
   audio.playSfx('menuConfirm');
   // Blur any focused UI button so Space never triggers a DOM click during combat
@@ -359,14 +391,19 @@ function startBattle() {
   battle.startMatch(def1, def2, app.mode, app.difficulty);
 }
 
-battle.onMatchEnd = ({ winner, loser }) => {
+battle.onMatchEnd = ({ winner, loser, draw, fighterA, fighterB }) => {
   app.screen = 'VICTORY';
-  app.lastWinnerDef = winner.def;
-  document.getElementById('winner-name').textContent = winner.def.name;
-  document.getElementById('winner-universe').textContent = winner.def.universe;
-  document.getElementById('winner-quote').textContent = `“${winner.def.victoryQuote}”`;
-  document.getElementById('winner-stats').textContent =
-    `Rounds: ${winner.roundsWon}–${loser.roundsWon} • Dano Total: ${winner.totalDamageDealt} • Maior Combo: ${winner.maxCombo} • Supers: ${winner.supersUsed}`;
+  const displayFighter = winner || fighterA;
+  app.lastWinnerDef = displayFighter.def;
+  document.getElementById('winner-name').textContent = draw ? 'EMPATE!' : winner.def.name;
+  document.getElementById('winner-universe').textContent = draw ? 'DOUBLE K.O.' : winner.def.universe;
+  document.getElementById('winner-quote').textContent = draw
+    ? '“Os dois caíram. O placar não escolheu um vencedor.”'
+    : `“${winner.def.victoryQuote}”`;
+  document.getElementById('winner-stats').textContent = draw
+    ? `Rounds: ${fighterA.roundsWon}–${fighterB.roundsWon} • Double K.O. • ${fighterA.def.name} vs ${fighterB.def.name}`
+    : `Rounds: ${winner.roundsWon}–${loser.roundsWon} • Dano Total: ${winner.totalDamageDealt} • Maior Combo: ${winner.maxCombo} • Supers: ${winner.supersUsed}`;
+  deadpoolEasterEgg.show({ winner, loser, draw, fighterA: fighterA.def, fighterB: fighterB.def });
   openModal('victory', null);
   audio.setBattleIntensity(false);
   audio.setMusicTrack('menu');
@@ -710,19 +747,18 @@ function handleUIInput(uiIn) {
     return;
   }
 
-  // 6. Character Select 2D 4×4 grid navigation
+  // 6. Character Select 5×4 navigation, treating Doom as one wide tile.
   if (app.screen === 'SELECT') {
-    const len = ROSTER.length;
     let changed = false;
-    if (p1.leftPressed) { app.p1Index = (app.p1Index + len - 1) % len; changed = true; }
-    if (p1.rightPressed) { app.p1Index = (app.p1Index + 1) % len; changed = true; }
-    if (p1.upPressed) { app.p1Index = (app.p1Index + len - 5) % len; changed = true; }
-    if (p1.downPressed) { app.p1Index = (app.p1Index + 5) % len; changed = true; }
+    if (p1.leftPressed) { app.p1Index = moveRosterSelection(app.p1Index, -1, 0); changed = true; }
+    if (p1.rightPressed) { app.p1Index = moveRosterSelection(app.p1Index, 1, 0); changed = true; }
+    if (p1.upPressed) { app.p1Index = moveRosterSelection(app.p1Index, 0, -1); changed = true; }
+    if (p1.downPressed) { app.p1Index = moveRosterSelection(app.p1Index, 0, 1); changed = true; }
 
-    if (p2.leftPressed) { app.p2Index = (app.p2Index + len - 1) % len; changed = true; }
-    if (p2.rightPressed) { app.p2Index = (app.p2Index + 1) % len; changed = true; }
-    if (p2.upPressed) { app.p2Index = (app.p2Index + len - 5) % len; changed = true; }
-    if (p2.downPressed) { app.p2Index = (app.p2Index + 5) % len; changed = true; }
+    if (p2.leftPressed) { app.p2Index = moveRosterSelection(app.p2Index, -1, 0); changed = true; }
+    if (p2.rightPressed) { app.p2Index = moveRosterSelection(app.p2Index, 1, 0); changed = true; }
+    if (p2.upPressed) { app.p2Index = moveRosterSelection(app.p2Index, 0, -1); changed = true; }
+    if (p2.downPressed) { app.p2Index = moveRosterSelection(app.p2Index, 0, 1); changed = true; }
     if (changed) {
       audio.playSfx('menuMove');
       renderRosterGrid();

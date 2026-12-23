@@ -1,0 +1,22 @@
+export const batman = {
+  id: 'batman',
+  name: 'BATMAN',
+  universe: 'Universo DC',
+  tagline: 'O Cavaleiro das Trevas',
+  accentColor: '#64748b',
+  secondaryColor: '#facc15',
+  auraColor: '#94a3b8',
+  superAuraColor: '#facc15',
+  stats: { power: 86, speed: 92, special: 88 },
+  attributes: { maxHp: 1020, walkSpeed: 345, jumpVelocity: -790, gravity: 1920, width: 60, height: 132, scale: 1.0, heavySuperArmor: false, afterimageDash: true },
+  visual: { style: 'goku', skin: '#e5c4a4', skinShade: '#b98f70', hair: '#111827', superHair: '#facc15', giPrimary: '#334155', giShade: '#0f172a', giSecondary: '#475569', belt: '#facc15', boots: '#0f172a', bootStripe: '#64748b', eyeColor: '#e2e8f0', superEyeColor: '#facc15', build: 'athletic' },
+  moves: {
+    light: { name: 'Soco do Cavaleiro', kind: 'melee', startup: 4, active: 4, recovery: 8, damage: 50, chipDamage: 5, hitstun: 14, blockstun: 9, knockbackX: 170, knockbackY: 0, hitstop: 3, meterGain: 10, hitbox: { x: 25, y: -96, w: 62, h: 34 }, cancelInto: ['heavy', 'special', 'super'] },
+    heavy: { name: 'Chute Sombrio', kind: 'melee', startup: 8, active: 6, recovery: 14, damage: 98, chipDamage: 12, hitstun: 22, blockstun: 14, knockbackX: 340, knockbackY: -190, hitstop: 6, meterGain: 16, hitbox: { x: 20, y: -98, w: 86, h: 48 }, cancelInto: ['special', 'super'] },
+    air: { name: 'Mergulho do Morcego', kind: 'melee', startup: 5, active: 9, recovery: 10, damage: 68, chipDamage: 8, hitstun: 17, blockstun: 11, knockbackX: 220, knockbackY: -90, hitstop: 4, meterGain: 12, hitbox: { x: 18, y: -72, w: 72, h: 44 }, cancelInto: [] },
+    special: { name: 'Batarang', command: 'L', kind: 'beam_projectile', startup: 6, active: 6, recovery: 12, damage: 86, chipDamage: 13, hitstun: 20, blockstun: 12, knockbackX: 290, knockbackY: -70, hitstop: 4, meterGain: 15, hitbox: { x: 34, y: -86, w: 30, h: 24 }, projectile: { speed: 980, radius: 8, color: '#cbd5e1', coreColor: '#facc15', shape: 'batarang', tier: 'light', life: 2.0 }, cancelInto: ['super'] },
+    super: { name: 'Ataque das Sombras', command: 'P (100%)', kind: 'blink_kick', startup: 8, active: 18, recovery: 24, damage: 238, chipDamage: 40, hitstun: 32, blockstun: 20, knockbackX: 540, knockbackY: -300, hitstop: 9, meterGain: 0, dashSpeed: 980, hitbox: { x: 20, y: -112, w: 112, h: 82 }, cancelInto: [] },
+  },
+  victoryQuote: 'A noite pertence a quem está preparado.',
+  spriteSheet: null,
+};

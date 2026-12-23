@@ -1,0 +1,22 @@
+export const superman = {
+  id: 'superman',
+  name: 'SUPERMAN',
+  universe: 'Universo DC',
+  tagline: 'O Último Filho de Krypton',
+  accentColor: '#2563eb',
+  secondaryColor: '#ef4444',
+  auraColor: '#38bdf8',
+  superAuraColor: '#ef4444',
+  stats: { power: 98, speed: 88, special: 92 },
+  attributes: { maxHp: 1120, walkSpeed: 330, jumpVelocity: -800, gravity: 1880, width: 68, height: 138, scale: 1.0, heavySuperArmor: true, afterimageDash: false },
+  visual: { style: 'goku', skin: '#efc39f', skinShade: '#ca9774', hair: '#111827', superHair: '#facc15', giPrimary: '#2563eb', giShade: '#1e40af', giSecondary: '#ef4444', belt: '#facc15', boots: '#b91c1c', bootStripe: '#facc15', eyeColor: '#1e3a8a', superEyeColor: '#fef08a', build: 'heroic' },
+  moves: {
+    light: { name: 'Soco Kryptoniano', kind: 'melee', startup: 4, active: 4, recovery: 8, damage: 54, chipDamage: 6, hitstun: 15, blockstun: 10, knockbackX: 180, knockbackY: 0, hitstop: 4, meterGain: 11, hitbox: { x: 28, y: -102, w: 68, h: 36 }, cancelInto: ['heavy', 'special', 'super'] },
+    heavy: { name: 'Chute de Aço', kind: 'melee', startup: 8, active: 6, recovery: 15, damage: 108, chipDamage: 14, hitstun: 23, blockstun: 15, knockbackX: 380, knockbackY: -220, hitstop: 7, meterGain: 17, hitbox: { x: 22, y: -110, w: 94, h: 54 }, cancelInto: ['special', 'super'] },
+    air: { name: 'Mergulho Kryptoniano', kind: 'melee', startup: 5, active: 10, recovery: 10, damage: 74, chipDamage: 9, hitstun: 18, blockstun: 12, knockbackX: 260, knockbackY: -110, hitstop: 5, meterGain: 13, hitbox: { x: 18, y: -78, w: 78, h: 48 }, cancelInto: [] },
+    special: { name: 'Visão de Calor', command: 'L', kind: 'beam_projectile', startup: 10, active: 8, recovery: 16, damage: 104, chipDamage: 17, hitstun: 23, blockstun: 14, knockbackX: 390, knockbackY: -140, hitstop: 6, meterGain: 17, hitbox: { x: 36, y: -112, w: 44, h: 24 }, projectile: { speed: 780, radius: 10, color: '#ef4444', coreColor: '#fef08a', tier: 'light', life: 2.2 }, cancelInto: ['super'] },
+    super: { name: 'Soco Sônico Solar', command: 'P (100%)', kind: 'super_beam', startup: 14, active: 48, recovery: 24, damage: 54, hits: 5, chipDamage: 12, hitstun: 24, blockstun: 14, knockbackX: 500, knockbackY: -260, hitstop: 7, meterGain: 0, hitbox: { x: 44, y: -128, w: 1200, h: 100 }, beamColor: '#ef4444', beamCore: '#facc15', cancelInto: [] },
+  },
+  victoryQuote: 'A esperança sempre encontra um jeito de brilhar.',
+  spriteSheet: null,
+};

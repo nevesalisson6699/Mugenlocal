@@ -1,7 +1,7 @@
 /**
  * MUGEN: BATTLEWORLD — Sprites Pixel Art 16-bit Fallback (`charArt.js`) v0.3.0-beta
  *
- * - Renderiza sprites em grade pixel baixa resolução (`48×56` para Goku/Naruto/Salsicha,
+ * - Renderiza sprites em grade pixel baixa resolução (`48×56` para Goku/Naruto,
  *   `64×64` para Hulk e `64×72` para Dr. Doom) com sombreamento em 3 tons e contorno
  *   automático de 1px escuro (`#0b0d14`) em offscreen canvas com cache.
  * - Desenha sempre com `imageSmoothingEnabled = false` para estética arcade 16-bit nítida.
@@ -123,15 +123,6 @@ const PALETTES = {
     eye: '#86efac',
     superEye: '#fef08a',
   },
-  salsicha: {
-    skin: ['#c9926b', '#f6cfb0', '#ffe6d1'],
-    hair: ['#45230e', '#784824', '#a86b3a'],
-    shirt: ['#1f5e16', '#4ea832', '#86efac'],
-    pants: ['#3d1a11', '#6d3528', '#9a5440'],
-    shoes: ['#0f172a', '#334155', '#64748b'],
-    eye: '#4ade80',
-    superEye: '#fef08a',
-  },
 };
 
 function mapPose(state, animTime) {
@@ -207,15 +198,15 @@ function buildHumanSprite(style, pose, superForm) {
 
   if (o.ko) {
     // Fallen KO pose
-    const bodyCol = style === 'salsicha' ? p.shirt : style === 'naruto' ? p.jacket : p.gi;
-    const legCol = style === 'salsicha' ? p.pants : style === 'naruto' ? p.jacket : p.gi;
+    const bodyCol = style === 'naruto' ? p.jacket : p.gi;
+    const legCol = style === 'naruto' ? p.jacket : p.gi;
     s.rect(6, 44, 16, 6, legCol[1]);
     s.rect(6, 47, 16, 3, legCol[0]);
     s.rect(20, 41, 14, 9, bodyCol[1]);
     s.rect(20, 46, 14, 4, bodyCol[0]);
     s.rect(33, 40, 8, 9, p.skin[1]);
     s.rect(35, 38, 8, 4, (style === 'goku' && superForm ? p.superHair : p.hair)[1]);
-    s.rect(3, 44, 4, 6, style === 'salsicha' ? p.shoes[1] : style === 'goku' ? p.blue[1] : p.dark[1]);
+    s.rect(3, 44, 4, 6, style === 'goku' ? p.blue[1] : p.dark[1]);
     applyPixelOutline(s.canvas);
     return s.canvas;
   }
@@ -223,31 +214,31 @@ function buildHumanSprite(style, pose, superForm) {
   const cx = 22;
   const footY = 53;
   const hipY = 34 + o.crouch + o.bob;
-  const shY = (style === 'salsicha' ? 19 : 21) + o.crouch + o.bob;
+  const shY = 21 + o.crouch + o.bob;
   const hx = cx + o.lean;
   const hy = shY - 10;
 
   const hair = style === 'goku' && superForm ? p.superHair : p.hair;
-  const top = style === 'salsicha' ? p.shirt : style === 'naruto' ? p.jacket : p.gi;
-  const pants = style === 'salsicha' ? p.pants : style === 'naruto' ? p.jacket : p.gi;
-  const boot = style === 'salsicha' ? p.shoes : style === 'goku' ? p.blue : p.dark;
+  const top = style === 'naruto' ? p.jacket : p.gi;
+  const pants = style === 'naruto' ? p.jacket : p.gi;
+  const boot = style === 'goku' ? p.blue : p.dark;
   const eyeCol = superForm ? p.superEye : p.eye;
 
   // Back leg
   const blX = cx + o.lx;
   const blY = footY + o.ly;
-  s.limb(cx - 2, hipY, blX, blY - 3, style === 'salsicha' ? 2 : 3, pants[0], pants[0]);
+  s.limb(cx - 2, hipY, blX, blY - 3, 3, pants[0], pants[0]);
   s.rect(blX - 3, blY - 2, 7, 3, boot[0]);
 
   // Back arm
-  const backArmCol = style === 'naruto' ? p.dark : style === 'salsicha' ? p.shirt : p.skin;
+  const backArmCol = style === 'naruto' ? p.dark : p.skin;
   s.limb(hx - 4, shY + 2, hx + o.alx, shY + 8 + o.aly, 2, backArmCol[0], backArmCol[0]);
   s.rect(hx + o.alx - 1, shY + 7 + o.aly, 4, 4, p.skin[0]);
 
   // Front leg
   const flX = cx + o.rx;
   const flY = footY + o.ry;
-  s.limb(cx + 2, hipY, flX, flY - 3, style === 'salsicha' ? 2 : 3, pants[1], pants[0], pants[2]);
+  s.limb(cx + 2, hipY, flX, flY - 3, 3, pants[1], pants[0], pants[2]);
   if (style === 'naruto') {
     s.rect(Math.round((cx + 2 + flX) * 0.5) - 2, Math.round((hipY + flY) * 0.5) - 3, 5, 4, p.band[1]);
     s.px(Math.round((cx + 2 + flX) * 0.5) + 1, Math.round((hipY + flY) * 0.5) - 2, p.dark[1]);
@@ -264,7 +255,7 @@ function buildHumanSprite(style, pose, superForm) {
   }
 
   // Torso (3-tone cel shading)
-  const tw = style === 'salsicha' ? 9 : 11;
+  const tw = 11;
   s.rect(hx - Math.floor(tw / 2), shY, tw, hipY - shY + 2, top[1]);
   s.rect(hx - Math.floor(tw / 2), shY, 3, hipY - shY + 2, top[0]);
   s.rect(hx + Math.floor(tw / 2) - 2, shY, 2, hipY - shY - 2, top[2]);
@@ -284,11 +275,6 @@ function buildHumanSprite(style, pose, superForm) {
     s.rect(hx - 5, shY - 2, 3, 6, p.dark[0]);
     s.rect(hx + 1, shY - 1, 1, hipY - shY + 2, '#f8fafc');
     s.rect(hx - 4, shY + 5, 2, 2, p.dark[2]);
-  } else {
-    // Salsicha baggy green V-neck tee + drape shadow
-    s.tri(hx - 2, shY, hx + 3, shY, hx + 1, shY + 4, p.skin[1]);
-    s.rect(hx - 5, hipY - 1, 11, 3, p.shirt[1]);
-    s.rect(hx - 3, shY + 5, 1, hipY - shY - 5, p.shirt[0]);
   }
 
   // Head (sculpted jaw + expressive eye + mouth)
@@ -306,11 +292,6 @@ function buildHumanSprite(style, pose, superForm) {
     s.px(hx + 1, hy + 7, '#78350f');
     s.px(hx + 3, hy + 7, '#78350f');
     s.px(hx + 1, hy + 8, '#78350f');
-  } else if (style === 'salsicha') {
-    // Goatee + smirk
-    s.rect(hx + 2, hy + 9, 2, 2, p.hair[1]);
-    s.px(hx + 4, hy + 10, p.hair[0]);
-    s.rect(hx + 1, hy + 7, 3, 1, '#5a2d1b');
   } else if (o.punch || o.kick || o.blast) {
     s.rect(hx + 1, hy + 7, 3, 2, '#7f1d1d');
     s.px(hx + 2, hy + 7, '#f8fafc');
@@ -345,7 +326,6 @@ function buildHumanSprite(style, pose, superForm) {
     s.rect(hx, hy, 6, 1, p.metal[2]);
     s.px(hx + 3, hy + 1, '#334155');
   } else {
-    // Salsicha shaggy brown hair
     s.rect(hx - 6, hy - 2, 12, 4, hair[1]);
     s.tri(hx - 6, hy, hx - 9, hy + 3, hx - 4, hy + 4, hair[0]);
     s.tri(hx + 4, hy - 2, hx + 9, hy + 1, hx + 5, hy + 2, hair[2]);
@@ -353,7 +333,7 @@ function buildHumanSprite(style, pose, superForm) {
   }
 
   // Front arm
-  const frontArmCol = style === 'naruto' ? p.jacket : style === 'salsicha' ? p.shirt : p.skin;
+  const frontArmCol = style === 'naruto' ? p.jacket : p.skin;
   const fHandX = hx + o.arx;
   const fHandY = shY + 6 + o.ary;
   s.limb(hx + 3, shY + 2, fHandX - 2, fHandY, 2, frontArmCol[1], frontArmCol[0], frontArmCol[2]);
@@ -617,7 +597,7 @@ export function drawFighterPortrait(ctx, def, time = 0, facing = 1) {
   }
 
   // Blit zoomed pixel-art fighter fallback
-  const sprite = getFighterSprite(def.visual.style, 'idle_0', def.id === 'salsicha');
+  const sprite = getFighterSprite(def.visual.style, 'idle_0', false);
   const scale = def.id === 'hulk' ? 1.55 : 1.85;
   const dw = Math.round(sprite.width * scale);
   const dh = Math.round(sprite.height * scale);

@@ -1,0 +1,22 @@
+export const kratos = {
+  id: 'kratos',
+  name: 'KRATOS',
+  universe: 'Mitologia Grega',
+  tagline: 'Fantasma de Esparta',
+  accentColor: '#dc2626',
+  secondaryColor: '#d1d5db',
+  auraColor: '#f97316',
+  superAuraColor: '#ef4444',
+  stats: { power: 98, speed: 78, special: 90 },
+  attributes: { maxHp: 1100, walkSpeed: 305, jumpVelocity: -750, gravity: 1960, width: 68, height: 142, scale: 1.0, heavySuperArmor: true, afterimageDash: false },
+  visual: { style: 'goku', skin: '#e7e5e4', skinShade: '#a8a29e', hair: '#7f1d1d', superHair: '#facc15', giPrimary: '#7f1d1d', giShade: '#450a0a', giSecondary: '#d1d5db', belt: '#1c1917', boots: '#292524', bootStripe: '#dc2626', eyeColor: '#991b1b', superEyeColor: '#f97316', build: 'warrior' },
+  moves: {
+    light: { name: 'Golpe Espartano', kind: 'melee', startup: 5, active: 4, recovery: 9, damage: 54, chipDamage: 6, hitstun: 15, blockstun: 10, knockbackX: 180, knockbackY: 0, hitstop: 4, meterGain: 11, hitbox: { x: 25, y: -102, w: 68, h: 36 }, cancelInto: ['heavy', 'special', 'super'] },
+    heavy: { name: 'Machado Leviatã', kind: 'melee', startup: 9, active: 7, recovery: 16, damage: 116, chipDamage: 15, hitstun: 24, blockstun: 16, knockbackX: 410, knockbackY: -230, hitstop: 7, meterGain: 18, hitbox: { x: 22, y: -110, w: 98, h: 56 }, cancelInto: ['special', 'super'] },
+    air: { name: 'Queda do Olimpo', kind: 'melee', startup: 5, active: 10, recovery: 11, damage: 76, chipDamage: 9, hitstun: 19, blockstun: 12, knockbackX: 265, knockbackY: -120, hitstop: 5, meterGain: 13, hitbox: { x: 18, y: -78, w: 80, h: 50 }, cancelInto: [] },
+    special: { name: 'Lâminas do Caos', command: 'L', kind: 'beam_projectile', startup: 9, active: 8, recovery: 16, damage: 106, chipDamage: 18, hitstun: 24, blockstun: 15, knockbackX: 380, knockbackY: -170, hitstop: 6, meterGain: 17, hitbox: { x: 34, y: -94, w: 54, h: 46 }, projectile: { speed: 620, radius: 17, color: '#f97316', coreColor: '#fef08a', tier: 'light', life: 1.8 }, cancelInto: ['super'] },
+    super: { name: 'Fúria Espartana', command: 'P (100%)', kind: 'shockwave', startup: 16, active: 18, recovery: 24, damage: 248, chipDamage: 42, hitstun: 32, blockstun: 21, knockbackX: 520, knockbackY: -310, hitstop: 10, meterGain: 0, shockwaveRadius: 310, shockwaveColor: '#ef4444', shockwaveCore: '#facc15', hitbox: { x: 22, y: -140, w: 310, h: 128 }, cancelInto: [] },
+  },
+  victoryQuote: 'A guerra terminou. Não me obrigue a começar outra.',
+  spriteSheet: null,
+};

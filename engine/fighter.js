@@ -268,7 +268,7 @@ export class Fighter {
 
   getActiveHitbox() {
     if (!this.isAttacking || !this.currentMove) return null;
-    if (this.currentMove.kind === 'beam_projectile' || this.currentMove.kind === 'super_beam') return null;
+    if (this.currentMove.kind === 'beam_projectile' || this.currentMove.kind === 'super_beam' || this.currentMove.kind === 'super_projectile') return null;
     if (this.currentMove.kind === 'shadow_clones' || this.currentMove.kind === 'ultra_barrage') return null;
     if (this.currentMove.kind === 'shockwave' || this.currentMove.kind === 'doom_pillars') return null;
 
@@ -670,7 +670,7 @@ export class Fighter {
     }
 
     // Special / Super move specific triggers
-    if (m.kind === 'beam_projectile' && !this.moveHasHit && f >= m.startup) {
+    if ((m.kind === 'beam_projectile' || m.kind === 'super_projectile') && !this.moveHasHit && f >= m.startup) {
       this.moveHasHit = true;
       combat.spawnProjectile(this, m);
       if (audio) audio.playSfx('beamFire');
@@ -702,7 +702,7 @@ export class Fighter {
       this.moveHasHit = true;
       combat.spawnShockwave(this, m);
       if (audio) audio.playSfx('thunderclap');
-      if (stage) stage.spawnDust(this.x + this.facing * 35, FLOOR_Y, this.facing, 12, '#86efacaa');
+      if (stage) stage.spawnDust(this.x + this.facing * 35, FLOOR_Y, this.facing, 12, `${m.shockwaveColor || '#86efac'}aa`);
     } else if (m.kind === 'shadow_clones' && !this.moveHasHit && f >= m.startup) {
       this.moveHasHit = true;
       combat.spawnShadowClones(this, opponent, m);
@@ -870,8 +870,7 @@ export class Fighter {
     const showAura =
       isCharging ||
       isSuper ||
-      this.state === STATE.ATTACK_SPECIAL ||
-      (this.def.id === 'salsicha' && this.superMeter >= 50);
+      this.state === STATE.ATTACK_SPECIAL;
 
     if (showAura) {
       const auraCol = isSuper || (isCharging && this.superMeter >= 85)

@@ -1,0 +1,22 @@
+export const frieza = {
+  id: 'frieza',
+  name: 'FREEZA',
+  universe: 'Universo Dragon',
+  tagline: 'Imperador Galáctico',
+  accentColor: '#c084fc',
+  secondaryColor: '#facc15',
+  auraColor: '#a855f7',
+  superAuraColor: '#facc15',
+  stats: { power: 94, speed: 90, special: 98 },
+  attributes: { maxHp: 980, walkSpeed: 330, jumpVelocity: -780, gravity: 1900, width: 58, height: 126, scale: 1.0, heavySuperArmor: false, afterimageDash: true },
+  visual: { style: 'goku', skin: '#e8d9ed', skinShade: '#b8a5c4', hair: '#f8fafc', superHair: '#facc15', giPrimary: '#a855f7', giShade: '#6b21a8', giSecondary: '#facc15', belt: '#fef3c7', boots: '#e2e8f0', bootStripe: '#a855f7', eyeColor: '#7e22ce', superEyeColor: '#facc15', build: 'slim' },
+  moves: {
+    light: { name: 'Golpe Imperial', kind: 'melee', startup: 4, active: 4, recovery: 8, damage: 48, chipDamage: 5, hitstun: 14, blockstun: 9, knockbackX: 160, knockbackY: 0, hitstop: 3, meterGain: 10, hitbox: { x: 24, y: -94, w: 62, h: 34 }, cancelInto: ['heavy', 'special', 'super'] },
+    heavy: { name: 'Chute Galáctico', kind: 'melee', startup: 8, active: 6, recovery: 14, damage: 96, chipDamage: 12, hitstun: 22, blockstun: 14, knockbackX: 330, knockbackY: -180, hitstop: 6, meterGain: 16, hitbox: { x: 20, y: -100, w: 84, h: 48 }, cancelInto: ['special', 'super'] },
+    air: { name: 'Queda Imperial', kind: 'melee', startup: 5, active: 9, recovery: 10, damage: 68, chipDamage: 8, hitstun: 17, blockstun: 11, knockbackX: 220, knockbackY: -90, hitstop: 4, meterGain: 12, hitbox: { x: 18, y: -72, w: 72, h: 44 }, cancelInto: [] },
+    special: { name: 'Raio da Morte', command: 'L', kind: 'beam_projectile', startup: 8, active: 6, recovery: 14, damage: 96, chipDamage: 15, hitstun: 22, blockstun: 13, knockbackX: 340, knockbackY: -100, hitstop: 5, meterGain: 16, hitbox: { x: 34, y: -86, w: 34, h: 22 }, projectile: { speed: 1040, radius: 5, color: '#c026d3', coreColor: '#fef08a', tier: 'light', life: 2.0 }, cancelInto: ['super'] },
+    super: { name: 'Supernova', command: 'P (100%)', kind: 'super_projectile', startup: 16, active: 8, recovery: 22, damage: 260, chipDamage: 44, hitstun: 34, blockstun: 22, knockbackX: 560, knockbackY: -340, hitstop: 10, meterGain: 0, hitbox: { x: 28, y: -132, w: 90, h: 90 }, projectile: { speed: 470, radius: 34, color: '#9333ea', coreColor: '#facc15', shape: 'orb', tier: 'super', life: 2.5 }, cancelInto: [] },
+  },
+  victoryQuote: 'Seu planeta foi uma distração insignificante.',
+  spriteSheet: null,
+};

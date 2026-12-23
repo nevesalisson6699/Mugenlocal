@@ -1,0 +1,159 @@
+{
+  "frameW": 86,
+  "frameH": 92,
+  "anchorY": 90,
+  "scale": 1.64,
+  "grid": [
+    6,
+    6
+  ],
+  "animations": {
+    "idle": {
+      "frames": [
+        0,
+        1,
+        2,
+        4
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "walk": {
+      "frames": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "fps": 9,
+      "loop": true
+    },
+    "walkBack": {
+      "frames": [
+        10,
+        9,
+        8,
+        7,
+        6,
+        5
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "dash": {
+      "frames": [
+        5,
+        6,
+        7
+      ],
+      "fps": 12,
+      "loop": true
+    },
+    "jump": {
+      "frames": [
+        11,
+        12,
+        13
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "air": {
+      "frames": [
+        11,
+        12,
+        13
+      ],
+      "fps": 8,
+      "loop": false
+    },
+    "crouch": {
+      "frames": [
+        16
+      ],
+      "fps": 4,
+      "loop": true
+    },
+    "charge": {
+      "frames": [
+        0,
+        1
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "light": {
+      "frames": [
+        17,
+        18,
+        19,
+        20
+      ],
+      "fps": 14,
+      "loop": false
+    },
+    "medium": {
+      "frames": [
+        21,
+        22,
+        23,
+        24
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "heavy": {
+      "frames": [
+        21,
+        22,
+        23,
+        24
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "special": {
+      "frames": [
+        25,
+        26,
+        27,
+        28
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "super": {
+      "frames": [
+        29,
+        30,
+        31
+      ],
+      "fps": 12,
+      "loop": false
+    },
+    "block": {
+      "frames": [
+        16
+      ],
+      "fps": 4,
+      "loop": true
+    },
+    "hit": {
+      "frames": [
+        29,
+        30
+      ],
+      "fps": 10,
+      "loop": false
+    },
+    "ko": {
+      "frames": [
+        31
+      ],
+      "fps": 6,
+      "loop": false
+    }
+  }
+}
