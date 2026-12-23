@@ -1258,22 +1258,25 @@ body {
 
 /* ---------------- VICTORY MODAL ---------------- */
 .victory-modal {
-  display: flex;
-  gap: 24px;
+  display: grid;
+  grid-template-columns: minmax(130px, 180px) minmax(0, 1fr) minmax(220px, 270px);
+  gap: 18px;
   align-items: center;
-  width: min(760px, 94%);
+  width: min(1120px, 98%);
+  max-height: calc(100vh - 28px);
+  overflow-y: auto;
   border-color: var(--gold);
 }
 
 #portrait-winner {
-  width: 220px;
+  width: min(180px, 100%);
   height: auto;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
 
 .victory-info {
-  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1320,50 +1323,78 @@ body {
   margin-top: 6px;
 }
 
+.deadpool-egg-slot {
+  min-width: 0;
+  align-self: stretch;
+}
+
 .deadpool-egg {
-  position: absolute;
-  z-index: 31;
-  right: clamp(8px, 2vw, 22px);
-  bottom: clamp(8px, 2vh, 18px);
-  display: flex;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: minmax(48px, 62px) minmax(0, 1fr);
+  align-items: center;
   gap: 10px;
-  width: min(440px, 92vw);
+  width: 100%;
+  min-width: 0;
+  min-height: 132px;
   opacity: 0;
-  transform: translateX(120%);
+  transform: translateX(38px) translateY(5px);
   pointer-events: none;
 }
 
 .deadpool-egg.is-visible {
-  animation: deadpoolSlideIn 0.48s steps(6, end) forwards;
+  animation: deadpoolEntrance 0.52s cubic-bezier(0.18, 0.82, 0.28, 1) forwards;
 }
 
 .deadpool-egg-figure {
   position: relative;
-  flex: 0 0 auto;
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 100%;
+  padding-top: 14px;
 }
 
 .deadpool-egg-host {
   display: block;
-  flex: 0 0 auto;
   width: auto;
-  height: min(120px, 32vh);
-  max-width: 40px;
+  height: clamp(110px, 17vh, 145px);
+  max-width: 52px;
   object-fit: contain;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+  border: 2px solid #f8fafc;
+  outline: 2px solid var(--crimson);
+  background: #101827;
+  filter: drop-shadow(0 0 8px rgba(225, 29, 72, 0.38));
+}
+
+.deadpool-egg-badge {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 1;
+  padding: 2px 5px;
+  color: #fff;
+  background: var(--crimson-dark);
+  border: 1px solid var(--gold);
+  font: 900 8px monospace;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  transform: translateX(-50%) skewX(-5deg);
 }
 
 .deadpool-egg-speech {
   position: relative;
-  flex: 1;
   min-width: 0;
-  padding: 9px 12px;
-  background: #fff;
-  border: 3px solid #050810;
-  box-shadow: 4px 4px 0 #facc15;
+  min-height: 104px;
+  display: flex;
+  align-items: center;
+  padding: 10px 11px;
+  background: #fffdf2;
+  border: 3px solid #111827;
+  box-shadow: 3px 3px 0 #facc15, 0 0 10px rgba(251, 191, 36, 0.18);
   color: #050810;
 }
 
@@ -1371,19 +1402,19 @@ body {
   content: "";
   position: absolute;
   left: -9px;
-  bottom: 12px;
+  top: 50%;
   width: 12px;
   height: 12px;
-  background: #fff;
-  border-left: 3px solid #050810;
-  border-bottom: 3px solid #050810;
-  transform: rotate(45deg);
+  background: #fffdf2;
+  border-left: 3px solid #111827;
+  border-bottom: 3px solid #111827;
+  transform: translateY(-50%) rotate(45deg);
 }
 
 .deadpool-egg-trophy {
   position: absolute;
-  right: -5px;
-  top: 34%;
+  right: -7px;
+  top: 42%;
   display: grid;
   width: 21px;
   height: 21px;
@@ -1399,29 +1430,81 @@ body {
 
 .deadpool-egg-quote {
   font-family: monospace;
-  font-size: clamp(10px, 1.2vw, 13px);
+  font-size: clamp(11px, 1vw, 13px);
   font-weight: 900;
-  line-height: 1.35;
+  line-height: 1.4;
   overflow-wrap: anywhere;
+  color: #111827;
 }
 
-@keyframes deadpoolSlideIn {
-  to { opacity: 1; transform: translateX(0); }
+@keyframes deadpoolEntrance {
+  0% { opacity: 0; transform: translateX(38px) translateY(5px); }
+  68% { opacity: 1; transform: translateX(-3px) translateY(-5px); }
+  84% { transform: translateX(0) translateY(2px); }
+  100% { opacity: 1; transform: translate(0, 0); }
+}
+
+@media (max-width: 900px) {
+  .victory-modal {
+    grid-template-columns: minmax(105px, 150px) minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .deadpool-egg-slot {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 620px) {
+  .victory-modal {
+    grid-template-columns: minmax(82px, 112px) minmax(0, 1fr);
+    gap: 9px;
+    padding: 14px;
+  }
+
+  #portrait-winner {
+    width: 100%;
+  }
+
+  .victory-info {
+    gap: 7px;
+  }
+
+  .victory-info h2 {
+    font-size: clamp(22px, 6vw, 30px);
+  }
+
+  .victory-info blockquote,
+  .victory-stats {
+    font-size: 10px;
+  }
+
+  .victory-actions {
+    gap: 5px;
+  }
+
+  .victory-actions .arcade-btn {
+    padding: 7px 8px;
+    font-size: 10px;
+  }
+
   .deadpool-egg {
-    right: 7px;
-    bottom: 7px;
-    width: min(350px, 94vw);
-    gap: 6px;
+    grid-template-columns: 48px minmax(0, 1fr);
+    min-height: 120px;
+    gap: 8px;
   }
 
   .deadpool-egg-host {
-    height: min(96px, 25vh);
+    height: 110px;
+    max-width: 40px;
   }
 
   .deadpool-egg-speech {
-    padding: 7px 9px;
+    min-height: 100px;
+    padding: 8px;
+  }
+
+  .deadpool-egg-quote {
+    font-size: 11px;
   }
 }

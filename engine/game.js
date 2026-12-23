@@ -22,6 +22,8 @@ export class BattleEngine {
     this.f1 = null;
     this.f2 = null;
     this.mode = 'ai'; // 'ai' | 'local2p'
+    this.difficulty = 'normal';
+    this.matchDurationSec = 0;
 
     this.matchState = 'IDLE'; // 'INTRO' | 'FIGHT' | 'KO_SLOW' | 'ROUND_END' | 'MATCH_END'
     this.stateTimer = 0;
@@ -69,6 +71,8 @@ export class BattleEngine {
 
   startMatch(def1, def2, mode = 'ai', difficulty = 'normal') {
     this.mode = mode;
+    this.difficulty = difficulty;
+    this.matchDurationSec = 0;
     this.ai.setDifficulty(difficulty);
     this.f1 = new Fighter(def1, 0, WORLD_WIDTH * 0.5 - 230, 1);
     this.f2 = new Fighter(def2, 1, WORLD_WIDTH * 0.5 + 230, -1);
@@ -128,6 +132,9 @@ export class BattleEngine {
 
   step(rawDt, p1Input, p2Input) {
     if (this.paused || !this.f1 || !this.f2) return;
+    if (this.matchState !== 'IDLE' && this.matchState !== 'MATCH_END') {
+      this.matchDurationSec += Math.max(0, Number(rawDt) || 0);
+    }
 
     this.stage.update(rawDt);
     this.stage.setFightContext((this.f1.x + this.f2.x) * 0.5);
@@ -223,14 +230,14 @@ export class BattleEngine {
         if (this.matchWasDraw) {
           this.matchState = 'MATCH_END';
           if (this.onMatchEnd) {
-            this.onMatchEnd({ winner: null, loser: null, draw: true, fighterA: this.f1, fighterB: this.f2 });
+            this.onMatchEnd(this._createMatchEndPayload(null, null, true));
           }
         } else if (this.f1.roundsWon >= ROUNDS_TO_WIN || this.f2.roundsWon >= ROUNDS_TO_WIN) {
           this.matchState = 'MATCH_END';
           if (this.onMatchEnd) {
             const winner = this.f1.roundsWon >= ROUNDS_TO_WIN ? this.f1 : this.f2;
             const loser = winner === this.f1 ? this.f2 : this.f1;
-            this.onMatchEnd({ winner, loser, draw: false, fighterA: this.f1, fighterB: this.f2 });
+            this.onMatchEnd(this._createMatchEndPayload(winner, loser, false));
           }
         } else {
           this.roundNumber += 1;
@@ -240,6 +247,32 @@ export class BattleEngine {
     }
 
     this._updateCamera(rawDt);
+  }
+
+  _createMatchEndPayload(winner, loser, draw) {
+    const hpPercent = (fighter) => fighter
+      ? Math.max(0, Math.min(100, Math.round((fighter.hp / fighter.maxHp) * 100)))
+      : null;
+    return {
+      winner,
+      loser,
+      draw,
+      fighterA: this.f1,
+      fighterB: this.f2,
+      winnerHpPct: hpPercent(winner),
+      loserHpPct: hpPercent(loser),
+      winnerRounds: winner ? winner.roundsWon : null,
+      loserRounds: loser ? loser.roundsWon : null,
+      totalDamage: Math.round(this.f1.totalDamageDealt + this.f2.totalDamageDealt),
+      maxCombo: Math.max(this.f1.maxCombo, this.f2.maxCombo),
+      winnerSupers: winner ? winner.supersUsed : 0,
+      loserSupers: loser ? loser.supersUsed : 0,
+      totalSupers: this.f1.supersUsed + this.f2.supersUsed,
+      matchDurationSec: Number(this.matchDurationSec.toFixed(1)),
+      mode: this.mode === 'ai' ? '1P' : '2P',
+      difficulty: this.difficulty,
+      p1Won: draw ? null : winner === this.f1,
+    };
   }
 
   _resolveRoundWinner() {

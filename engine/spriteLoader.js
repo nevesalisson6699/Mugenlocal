@@ -53,7 +53,7 @@ function ensureScratch(w, h) {
  * Desenha um canvas/imagem pixel art tingido (flash branco de 2 frames no impacto
  * ou pós-imagem colorida) preservando bordas pixeladas via `source-atop`.
  */
-export function drawPixelCanvasTinted(ctx, src, sx, sy, sw, sh, dx, dy, dw, dh, tintColor) {
+export function drawPixelCanvasTinted(ctx, src, sx, sy, sw, sh, dx, dy, dw, dh, tintColor, tintAlpha = 1) {
   ctx.imageSmoothingEnabled = false;
   if (!tintColor) {
     ctx.drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh);
@@ -66,6 +66,7 @@ export function drawPixelCanvasTinted(ctx, src, sx, sy, sw, sh, dx, dy, dw, dh, 
   sctx.imageSmoothingEnabled = false;
   sctx.drawImage(src, sx, sy, sw, sh, 0, 0, sw, sh);
   sctx.globalCompositeOperation = 'source-atop';
+  sctx.globalAlpha = Math.max(0, Math.min(1, tintAlpha));
   sctx.fillStyle = tintColor;
   sctx.fillRect(0, 0, sw, sh);
   sctx.restore();
@@ -352,6 +353,7 @@ export class SpriteLoader {
     const {
       facing = 1,
       tintColor = null,
+      tintAlpha = 1,
       scaleMult = 1,
       move = null,
       vx = 0,
@@ -468,7 +470,7 @@ export class SpriteLoader {
     if (ox !== 0 || oy !== 0) ctx.translate(Math.round(ox), Math.round(oy));
     if (rot !== 0) ctx.rotate(rot);
     if (scX !== 1 || scY !== 1) ctx.scale(scX, scY);
-    drawPixelCanvasTinted(ctx, rec.image, sx, sy, fw, fh, dx, dy, dw, dh, tintColor);
+    drawPixelCanvasTinted(ctx, rec.image, sx, sy, fw, fh, dx, dy, dw, dh, tintColor, tintAlpha);
 
     if (!tintColor && (state === 'BLOCK_STAND' || state === 'BLOCK_CROUCH')) {
       this._drawGuardShield(ctx, dw, dh, state, blockFlashFrames, animTime, auraColor);
@@ -533,6 +535,7 @@ export class SpriteLoader {
     const {
       facing = 1,
       tintColor = null,
+      tintAlpha = 1,
       targetHeight = 132,
       vy = 0,
       vx = 0,
@@ -739,7 +742,7 @@ export class SpriteLoader {
     if (sx !== 1 || sy !== 1) ctx.scale(sx, sy);
 
     // Draw intact single whole sprite anchored cleanly at feet (0, 0)
-    drawPixelCanvasTinted(ctx, img, 0, 0, iw, ih, Math.round(-dw * 0.5), Math.round(-dh), dw, dh, tintColor);
+    drawPixelCanvasTinted(ctx, img, 0, 0, iw, ih, Math.round(-dw * 0.5), Math.round(-dh), dw, dh, tintColor, tintAlpha);
 
     if (!tintColor && (state === 'BLOCK_STAND' || state === 'BLOCK_CROUCH')) {
       this._drawGuardShield(ctx, dw, dh, state, blockFlashFrames, animTime, auraColor);

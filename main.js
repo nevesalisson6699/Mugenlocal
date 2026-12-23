@@ -406,7 +406,8 @@ function startBattle() {
   battle.startMatch(def1, def2, app.mode, app.difficulty);
 }
 
-battle.onMatchEnd = ({ winner, loser, draw, fighterA, fighterB }) => {
+battle.onMatchEnd = (matchResult) => {
+  const { winner, loser, draw, fighterA, fighterB } = matchResult;
   app.screen = 'VICTORY';
   const displayFighter = winner || fighterA;
   app.lastWinnerDef = displayFighter.def;
@@ -418,8 +419,8 @@ battle.onMatchEnd = ({ winner, loser, draw, fighterA, fighterB }) => {
   document.getElementById('winner-stats').textContent = draw
     ? `Rounds: ${fighterA.roundsWon}–${fighterB.roundsWon} • Double K.O. • ${fighterA.def.name} vs ${fighterB.def.name}`
     : `Rounds: ${winner.roundsWon}–${loser.roundsWon} • Dano Total: ${winner.totalDamageDealt} • Maior Combo: ${winner.maxCombo} • Supers: ${winner.supersUsed}`;
-  deadpoolEasterEgg.show({ winner, loser, draw, fighterA: fighterA.def, fighterB: fighterB.def });
   openModal('victory', null);
+  deadpoolEasterEgg.show({ ...matchResult, fighterA: fighterA.def, fighterB: fighterB.def });
   audio.setBattleIntensity(false);
   audio.setMusicTrack('menu');
 };

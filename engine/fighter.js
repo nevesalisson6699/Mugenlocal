@@ -1049,6 +1049,16 @@ export class Fighter {
         drawRasenganOrb(ctx, 48, -76, 20 + Math.sin(this.animTime * 45) * 3, this.animTime);
       }
     }
+    if (
+      this.state === STATE.ATTACK_SUPER &&
+      this.currentMove?.kind === 'shadow_clones' &&
+      this.stateFrame < this.currentMove.startup
+    ) {
+      ctx.save();
+      ctx.scale(this.facing, 1);
+      drawRasenganOrb(ctx, 48, -76, 17 + Math.sin(this.animTime * 38) * 2.5, this.animTime);
+      ctx.restore();
+    }
 
     ctx.restore();
   }

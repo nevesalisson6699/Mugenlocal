@@ -67,6 +67,7 @@ export class CombatSystem {
     this.clones = [];
     this.pillars = [];
     this.particles = [];
+    this.smokeClouds = [];
     this.slashes = [];
     this.impactBursts = [];
     this.callouts = [];
@@ -83,6 +84,7 @@ export class CombatSystem {
     this.clones = [];
     this.pillars = [];
     this.particles = [];
+    this.smokeClouds = [];
     this.slashes = [];
     this.impactBursts = [];
     this.callouts = [];
@@ -226,11 +228,12 @@ export class CombatSystem {
         delay: idx * 0.16,
         life: 0.92,
         didHit: false,
+        hasAppeared: false,
+        isShadowClone: true,
         move,
         isFinisher: idx === 2,
         color: '#38bdf8',
       });
-      this._spawnSparks(targetX + ox, FLOOR_Y - 60, '#e2e8f0', 10);
     });
   }
 
@@ -324,6 +327,68 @@ export class CombatSystem {
         color,
       });
     }
+  }
+
+  _spawnNinjaSmoke(x, y) {
+    for (let i = 0; i < 7; i++) {
+      const angle = (i / 7) * Math.PI * 2 + Math.random() * 0.3;
+      const speed = 16 + Math.random() * 46;
+      const maxLife = 0.38 + Math.random() * 0.18;
+      this.smokeClouds.push({
+        x: x + Math.cos(angle) * 5,
+        y: y + Math.sin(angle) * 4,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 16,
+        size: 7 + Math.random() * 5,
+        growth: 13 + Math.random() * 13,
+        life: maxLife,
+        maxLife,
+        color: i % 3 === 0 ? '#cbd5e1' : '#f1f5f9',
+      });
+    }
+  }
+
+  _drawRasengan(ctx, x, y, t, facing, alpha) {
+    const radius = 15 + Math.sin(t * 18) * 1.8;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = alpha;
+    const core = ctx.createRadialGradient(-2, -2, 1, 0, 0, radius * 1.45);
+    core.addColorStop(0, '#ffffff');
+    core.addColorStop(0.35, '#e0f2fe');
+    core.addColorStop(0.68, 'rgba(56, 189, 248, 0.82)');
+    core.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 1.45, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    for (let ring = 0; ring < 2; ring++) {
+      ctx.save();
+      ctx.rotate(t * (ring ? -4.8 : 5.7) * facing + ring * 0.8);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, radius * (1.14 + ring * 0.23), radius * (0.44 + ring * 0.1), 0, -0.5, Math.PI * 1.65);
+      ctx.strokeStyle = ring ? 'rgba(186, 230, 253, 0.88)' : 'rgba(34, 211, 238, 0.9)';
+      ctx.lineWidth = ring ? 1.4 : 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+    for (let i = 0; i < 6; i++) {
+      const angle = t * 7 + i * (Math.PI * 2 / 6);
+      const inner = radius * 1.35;
+      const outer = inner + 4 + (i % 2) * 3;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
+      ctx.lineTo(Math.cos(angle) * outer, Math.sin(angle) * outer);
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   _spawnDirectionalSparks(x, y, dir, color, count = 12) {
@@ -625,7 +690,11 @@ export class CombatSystem {
       const c = this.clones[i];
       if (c.delay > 0) {
         c.delay -= dt;
-        continue;
+        if (c.delay > 0 || !c.isShadowClone) continue;
+      }
+      if (c.isShadowClone && !c.hasAppeared) {
+        c.hasAppeared = true;
+        this._spawnNinjaSmoke(c.x, c.y - 44);
       }
       c.life -= dt;
       const target = c.target || (c.owner === f1 ? f2 : f1);
@@ -637,9 +706,13 @@ export class CombatSystem {
           : c.move;
         this.applyHit(c.owner, target, hitMove, targetIn, true, target.x, target.y - 72);
         this._spawnSparks(target.x, target.y - 72, c.color, c.isFinisher ? 22 : 10);
+        if (c.isShadowClone) this._spawnNinjaSmoke(target.x, target.y - 64);
         if (c.isFinisher && this.audio) this.audio.playSfx('explosion');
       }
-      if (c.life <= 0) this.clones.splice(i, 1);
+      if (c.life <= 0) {
+        if (c.isShadowClone) this._spawnNinjaSmoke(c.x, c.y - 44);
+        this.clones.splice(i, 1);
+      }
     }
 
     // Doom Pillars (Dr. Doom's "Julgamento de Doom" SUPER)
@@ -688,6 +761,17 @@ export class CombatSystem {
       }
       pt.life -= dt;
       if (pt.life <= 0) this.particles.splice(i, 1);
+    }
+
+    for (let i = this.smokeClouds.length - 1; i >= 0; i--) {
+      const cloud = this.smokeClouds[i];
+      cloud.x += cloud.vx * dt;
+      cloud.y += cloud.vy * dt;
+      cloud.vx *= 1 - Math.min(0.9, dt * 2.2);
+      cloud.vy *= 1 - Math.min(0.9, dt * 2.2);
+      cloud.size += cloud.growth * dt;
+      cloud.life -= dt;
+      if (cloud.life <= 0) this.smokeClouds.splice(i, 1);
     }
 
     for (let i = this.slashes.length - 1; i >= 0; i--) {
@@ -817,32 +901,82 @@ export class CombatSystem {
 
   renderEntities(ctx) {
     ctx.imageSmoothingEnabled = false;
+    for (const cloud of this.smokeClouds) {
+      const fade = Math.max(0, cloud.life / cloud.maxLife);
+      const puff = ctx.createRadialGradient(cloud.x, cloud.y, 0, cloud.x, cloud.y, cloud.size);
+      puff.addColorStop(0, 'rgba(241, 245, 249, 0.68)');
+      puff.addColorStop(0.58, 'rgba(203, 213, 225, 0.38)');
+      puff.addColorStop(1, 'rgba(148, 163, 184, 0)');
+      ctx.save();
+      ctx.globalAlpha = fade * 0.72;
+      ctx.fillStyle = puff;
+      ctx.beginPath();
+      ctx.arc(cloud.x, cloud.y, cloud.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     // Clones / Ultra afterimages (external spriteSheet or pixel fallback)
     for (const c of this.clones) {
       if (c.delay > 0) continue;
+      const isShadowClone = c.isShadowClone === true;
+      const animTime = performance.now() * 0.001;
       ctx.save();
-      ctx.globalAlpha = Math.max(0.25, Math.min(0.88, c.life * 1.8));
+      if (isShadowClone) {
+        const opacity = 0.82 + 0.08 * (0.5 + 0.5 * Math.sin(animTime * 8));
+        ctx.globalAlpha = opacity * Math.min(1, c.life / 0.18);
+        const h = c.def.attributes.height;
+        const w = c.def.attributes.width;
+        const halo = ctx.createRadialGradient(0, -h * 0.52, 4, 0, -h * 0.52, h * 0.62);
+        halo.addColorStop(0, 'rgba(125, 211, 252, 0.28)');
+        halo.addColorStop(0.48, 'rgba(56, 189, 248, 0.17)');
+        halo.addColorStop(0.82, 'rgba(251, 146, 60, 0.1)');
+        halo.addColorStop(1, 'rgba(251, 146, 60, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.ellipse(0, -h * 0.52, w * 0.78, h * 0.57, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.globalAlpha = Math.max(0.25, Math.min(0.88, c.life * 1.8));
+      }
       ctx.translate(Math.round(c.x), Math.round(c.y));
-      const drewExt = spriteLoader.drawSheetFrame(ctx, c.def.id, STATE.ATTACK_HEAVY, performance.now() * 0.001, 10, {
+      const cloneState = isShadowClone ? STATE.WALK_F : STATE.ATTACK_HEAVY;
+      const drewExt = spriteLoader.drawSheetFrame(ctx, c.def.id, cloneState, animTime, 10, {
         facing: c.facing,
         tintColor: c.color,
+        tintAlpha: isShadowClone ? 0.12 : 1,
+        move: c.move,
+        vx: c.facing * 260,
+        auraColor: c.def.auraColor,
+        superAuraColor: c.def.superAuraColor,
       });
-      const drewIdle = !drewExt && spriteLoader.drawIdleSprite(ctx, c.def.id, STATE.ATTACK_HEAVY, performance.now() * 0.001, 10, {
+      const drewIdle = !drewExt && spriteLoader.drawIdleSprite(ctx, c.def.id, cloneState, animTime, 10, {
         facing: c.facing,
         tintColor: c.color,
+        tintAlpha: isShadowClone ? 0.12 : 1,
         targetHeight: Math.round(c.def.attributes.height * 1.08),
         accentColor: c.def.accentColor,
         auraColor: c.def.auraColor,
       });
       if (!drewExt && !drewIdle) {
         drawCharacterArt(ctx, c.def, {
-          state: STATE.ATTACK_HEAVY,
-          animTime: performance.now() * 0.001,
+          state: cloneState,
+          animTime,
           facing: c.facing,
           vx: c.facing * 260,
-          tintColor: c.color,
-          superForm: true,
+          tintColor: isShadowClone ? null : c.color,
+          superForm: !isShadowClone,
         });
+      }
+      if (isShadowClone && c.isFinisher) {
+        this._drawRasengan(
+          ctx,
+          c.facing * (c.def.attributes.width * 0.72),
+          -c.def.attributes.height * 0.68,
+          animTime,
+          c.facing,
+          Math.min(1, c.life / 0.18),
+        );
       }
       ctx.restore();
     }
