@@ -858,6 +858,8 @@ export class Fighter {
     const drewExternal = spriteLoader.drawSheetFrame(ctx, this.def.id, this.state, this.animTime, this.stateFrame, {
       facing: this.facing,
       tintColor: flashColor,
+      move: this.currentMove,
+      blockFlashFrames: this.blockFlashFrames,
     });
     const drewIdle = !drewExternal && spriteLoader.drawIdleSprite(ctx, this.def.id, this.state, this.animTime, this.stateFrame, {
       facing: this.facing,

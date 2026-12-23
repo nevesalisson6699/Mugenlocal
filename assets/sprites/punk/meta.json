@@ -1,0 +1,86 @@
+{
+  "frameW": 96,
+  "frameH": 63,
+  "anchorY": 63,
+  "scale": 2.68,
+  "animations": {
+    "idle": {
+      "row": 0,
+      "frames": 4,
+      "fps": 8,
+      "loop": true
+    },
+    "walk": {
+      "row": 1,
+      "frames": 4,
+      "fps": 10,
+      "loop": true
+    },
+    "walkBack": {
+      "row": 2,
+      "frames": 4,
+      "fps": 9,
+      "loop": true
+    },
+    "jump": {
+      "row": 3,
+      "frames": 2,
+      "fps": 8,
+      "loop": false
+    },
+    "crouch": {
+      "row": 4,
+      "frames": 1,
+      "fps": 6,
+      "loop": true
+    },
+    "light": {
+      "row": 5,
+      "frames": 3,
+      "fps": 14,
+      "loop": false
+    },
+    "medium": {
+      "row": 6,
+      "frames": 3,
+      "fps": 12,
+      "loop": false
+    },
+    "heavy": {
+      "row": 7,
+      "frames": 3,
+      "fps": 10,
+      "loop": false
+    },
+    "special": {
+      "row": 8,
+      "frames": 3,
+      "fps": 14,
+      "loop": false
+    },
+    "super": {
+      "row": 9,
+      "frames": 3,
+      "fps": 15,
+      "loop": false
+    },
+    "block": {
+      "row": 10,
+      "frames": 2,
+      "fps": 8,
+      "loop": true
+    },
+    "hit": {
+      "row": 11,
+      "frames": 4,
+      "fps": 11,
+      "loop": false
+    },
+    "ko": {
+      "row": 12,
+      "frames": 4,
+      "fps": 8,
+      "loop": false
+    }
+  }
+}

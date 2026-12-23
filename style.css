@@ -894,37 +894,43 @@ body {
   width: 100%;
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  grid-template-rows: repeat(4, 1fr) 0.9fr;
+  grid-template-columns: repeat(5, 1fr);
+  grid-template-rows: repeat(4, 1fr);
   gap: 6px;
   min-height: 0;
 }
 
 .slot-tile.boss-slot {
-  grid-column: 1 / -1;
-  flex-direction: row;
-  justify-content: center;
-  align-items: center;
-  gap: 14px;
   border: 3px solid #22c55e;
-  background: linear-gradient(90deg, #052e16 0%, #0f172a 50%, #052e16 100%) !important;
-  padding: 4px 14px;
-}
-
-.slot-tile.boss-slot .slot-thumb {
-  width: auto;
-  height: 100%;
-  flex: 0 0 auto;
+  background: linear-gradient(155deg, #052e16 0%, #0f172a 80%) !important;
 }
 
 .slot-tile.boss-slot .slot-name {
-  font-size: 16px;
+  font-size: 10px;
   color: #4ade80;
-  letter-spacing: 0.1em;
 }
 
 .slot-tile.boss-slot:hover {
   border-color: var(--gold);
+}
+
+.slot-badge-anim {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-family: monospace;
+  font-size: 8px;
+  font-weight: 900;
+  padding: 1px 4px;
+  background: #2563eb;
+  color: #fef08a;
+  border: 1px solid #fef08a;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+.slot-tile.p2-selected .slot-badge-anim {
+  top: 20px;
 }
 
 .slot-tile {

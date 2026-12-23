@@ -12,16 +12,16 @@
 const STATE_TO_ANIM = {
   IDLE: 'idle',
   VICTORY: 'idle',
-  CHARGE: 'idle',
+  CHARGE: 'charge',
   WALK_F: 'walk',
-  WALK_B: 'walk',
-  DASH_F: 'walk',
-  DASH_B: 'walk',
+  WALK_B: 'walkBack',
+  DASH_F: 'dash',
+  DASH_B: 'dash',
   JUMP: 'jump',
-  ATTACK_AIR: 'jump',
+  ATTACK_AIR: 'air',
   CROUCH: 'crouch',
   ATTACK_LIGHT: 'light',
-  ATTACK_MEDIUM: 'heavy',
+  ATTACK_MEDIUM: 'medium',
   ATTACK_HEAVY: 'heavy',
   ATTACK_SPECIAL: 'special',
   ATTACK_SUPER: 'super',
@@ -114,6 +114,7 @@ export class SpriteLoader {
     this.planetsRegistered = 0;
     this.motionProfile = null;
     this.motionProfileLoaded = false;
+    this.lastAnimState = new Map(); // id -> { animKey, frameIndex, frameCount }
     this.initPromise = null;
   }
 
@@ -311,14 +312,19 @@ export class SpriteLoader {
     return Boolean(rec && rec.ready);
   }
 
+  getLastAnimState(fighterId) {
+    return this.lastAnimState.get(fighterId) || null;
+  }
+
   /**
    * Desenha um frame da sprite sheet externa multi-frame (se carregada).
+   * Sincroniza golpes/ações com o tempo real do estado (`move.startup + active + recovery`).
    */
   drawSheetFrame(ctx, fighterId, state, animTime, stateFrame = 0, opts = {}) {
     const rec = this.sheets.get(fighterId);
     if (!rec || !rec.ready || !rec.meta) return false;
 
-    const { facing = 1, tintColor = null, scaleMult = 1 } = opts;
+    const { facing = 1, tintColor = null, scaleMult = 1, move = null, blockFlashFrames = 0 } = opts;
     const meta = rec.meta;
     const grid = Array.isArray(meta.grid) && meta.grid.length === 2 ? meta.grid : null;
     const cols = grid ? Math.max(1, grid[0]) : 0;
@@ -328,27 +334,48 @@ export class SpriteLoader {
     const anchorY = typeof meta.anchorY === 'number' ? meta.anchorY : fh;
     const drawScale = (meta.scale || 2.4) * scaleMult;
 
-    const animKey = mapStateToAnim(state);
-    const anim =
-      (meta.animations && (meta.animations[animKey] || meta.animations.idle)) ||
-      { row: 0, frames: 1, fps: 8, loop: true };
+    const desiredKey = mapStateToAnim(state);
+    const anims = meta.animations || {};
+    const fallbacks = {
+      charge: 'idle',
+      dash: 'walk',
+      walkBack: 'walk',
+      air: 'jump',
+      medium: 'heavy',
+    };
+    const resolvedKey = anims[desiredKey]
+      ? desiredKey
+      : (fallbacks[desiredKey] && anims[fallbacks[desiredKey]])
+        ? fallbacks[desiredKey]
+        : 'idle';
+    const anim = anims[resolvedKey] || { row: 0, frames: 1, fps: 8, loop: true };
 
     const frameList = Array.isArray(anim.frames) ? anim.frames : null;
     const count = frameList ? Math.max(1, frameList.length) : Math.max(1, anim.frames || 1);
     const fps = anim.fps || 8;
-    const isAttack =
+    const isLoop = anim.loop !== false;
+    const isMoveAction =
       state === 'ATTACK_LIGHT' ||
       state === 'ATTACK_MEDIUM' ||
       state === 'ATTACK_HEAVY' ||
       state === 'ATTACK_SPECIAL' ||
       state === 'ATTACK_SUPER' ||
-      state === 'HITSTUN' ||
-      state === 'KNOCKDOWN';
+      state === 'ATTACK_AIR';
 
-    const rawFrame = isAttack
-      ? Math.floor((stateFrame / 60) * fps)
-      : Math.floor(animTime * fps);
-    const frameIndex = anim.loop === false ? Math.min(count - 1, Math.max(0, rawFrame)) : Math.abs(rawFrame) % count;
+    let frameIndex;
+    if (isLoop) {
+      frameIndex = Math.abs(Math.floor(animTime * fps)) % count;
+    } else if (isMoveAction && move) {
+      const total = Math.max(1, (move.startup || 4) + (move.active || 6) + (move.recovery || 10));
+      const progress = Math.max(0, Math.min(0.999, stateFrame / total));
+      frameIndex = Math.min(count - 1, Math.floor(progress * count));
+    } else {
+      frameIndex = Math.min(count - 1, Math.max(0, Math.floor((stateFrame / 60) * fps)));
+    }
+
+    if (!tintColor) {
+      this.lastAnimState.set(fighterId, { animKey: resolvedKey, frameIndex, frameCount: count });
+    }
 
     let sx;
     let sy;
@@ -369,14 +396,25 @@ export class SpriteLoader {
     ctx.imageSmoothingEnabled = false;
     ctx.scale(facing, 1);
     drawPixelCanvasTinted(ctx, rec.image, sx, sy, fw, fh, dx, dy, dw, dh, tintColor);
+
+    if (!tintColor && (state === 'BLOCK_STAND' || state === 'BLOCK_CROUCH')) {
+      const flash = blockFlashFrames > 0 && Math.floor(blockFlashFrames) % 2 === 0;
+      const syTop = state === 'BLOCK_CROUCH' ? -Math.round(dh * 0.62) : -Math.round(dh * 0.78);
+      const bh = state === 'BLOCK_CROUCH' ? Math.round(dh * 0.5) : Math.round(dh * 0.66);
+      const bx = Math.round(dw * 0.24);
+      ctx.fillStyle = flash ? '#ffffff' : '#38bdf8';
+      ctx.fillRect(bx, syTop, flash ? 10 : 7, bh);
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(bx + 2, syTop + 6, 3, Math.max(8, bh - 12));
+    }
+
     ctx.restore();
     return true;
   }
 
   /**
-   * Desenha `idle.png` (sprite único) com **animação articulada por 3 fatias horizontais**
-   * (Base/Pernas, Tronco/Braços, Cabeça) com sobreposição de 2px para evitar frestas,
-   * mantendo `imageSmoothingEnabled = false` e pés ancorados em (0, 0).
+   * Desenha `idle.png` (sprite único dos 17 lutadores clássicos) como UM SPRITE ÍNTEGRO
+   * ancorado nos pés `(0, 0)` — SEM fatiamento em bandas para zero cabeça deslocada!
    */
   drawIdleSprite(ctx, fighterId, state, animTime, stateFrame = 0, opts = {}) {
     const img = this.idles.get(fighterId);
@@ -390,7 +428,6 @@ export class SpriteLoader {
       vx = 0,
       grounded = true,
       walkSpeed = 300,
-      accentColor = '#facc15',
       auraColor = '#38bdf8',
       superAuraColor = '#fbbf24',
       move = null,
@@ -407,211 +444,75 @@ export class SpriteLoader {
     const baseScale = targetHeight / ih;
     const dw = Math.round(iw * baseScale);
     const dh = Math.round(ih * baseScale);
+    const agility = walkSpeed >= 330 ? 1.2 : walkSpeed <= 270 ? 0.78 : 1.0;
 
-    // Character agility cadence (Sonic/Naruto/Salsicha fast, Hulk heavy)
-    const agility = walkSpeed >= 330 ? 1.25 : walkSpeed <= 270 ? 0.74 : 1.0;
-
-    // 3 overlapping horizontal source slices (2px overlap prevents any seam/gap)
-    const syH = 0;
-    const shH = Math.min(ih, Math.ceil(ih * 0.34) + 2);
-    const syT = Math.max(0, Math.floor(ih * 0.30) - 2);
-    const shT = Math.min(ih - syT, Math.ceil(ih * 0.66) - syT + 2);
-    const syL = Math.max(0, Math.floor(ih * 0.62) - 2);
-    const shL = ih - syL;
-
-    // Destination vertical spans in local foot-anchored coordinates (feet at y = 0)
-    const dstH = {
-      dx: Math.round(-dw * 0.5),
-      dy: Math.round((syH - ih) * baseScale),
-      dw,
-      dh: Math.round(shH * baseScale),
-    };
-    const dstT = {
-      dx: Math.round(-dw * 0.5),
-      dy: Math.round((syT - ih) * baseScale),
-      dw,
-      dh: Math.round(shT * baseScale),
-    };
-    const dstL = {
-      dx: Math.round(-dw * 0.5),
-      dy: Math.round((syL - ih) * baseScale),
-      dw,
-      dh: Math.round(shL * baseScale),
-    };
-
-    const zeroPose = () => ({ ox: 0, oy: 0, rot: 0, skewX: 0, sx: 1, sy: 1 });
-    const legs = zeroPose();
-    const torso = zeroPose();
-    const head = zeroPose();
+    let ox = 0;
+    let oy = 0;
+    let rot = 0;
+    let sx = 1;
+    let sy = 1;
     let inActiveSmear = false;
-    let useUnifiedBody = false;
-    const unified = zeroPose();
 
     switch (state) {
       case 'IDLE': {
-        const b = Math.sin(animTime * 4.8 * agility);
-        const hLag = Math.sin((animTime - 0.14) * 4.8 * agility);
-        const sway = Math.sin(animTime * 2.4 * agility);
-
-        legs.sx = 1 - b * 0.02;
-        legs.sy = 1 + b * 0.015;
-
-        torso.oy = -Math.round(b * 3.5);
-        torso.ox = sway * 1.6;
-        torso.rot = sway * 0.022;
-        torso.sx = 1 - b * 0.022;
-        torso.sy = 1 + b * 0.032;
-
-        head.oy = -Math.round(hLag * 4.5);
-        head.ox = sway * 2.6;
-        head.rot = hLag * 0.035;
+        const b = Math.sin(animTime * 4.2 * agility);
+        sy = 1 + b * 0.024;
+        sx = 1 - b * 0.014;
         break;
       }
       case 'WALK_F': {
-        const t = animTime * 12.5 * agility;
-        const stride = Math.sin(t);
-        const hop = Math.abs(stride);
-
-        legs.ox = stride * 5.5;
-        legs.oy = -hop * 6;
-        legs.skewX = -0.1 - stride * 0.08;
-        legs.sy = 0.96 + hop * 0.06;
-
-        torso.ox = 4 + stride * 2.5;
-        torso.oy = -hop * 10;
-        torso.rot = 0.12 + stride * 0.035;
-        torso.skewX = -0.15;
-
-        head.ox = 7 + Math.sin(t - 0.35) * 2;
-        head.oy = -Math.abs(Math.sin(t - 0.35)) * 11;
-        head.rot = 0.09;
+        const hop = Math.abs(Math.sin(animTime * 11 * agility));
+        oy = -Math.round(hop * 5);
+        rot = 0.06;
+        sx = 1.01;
+        sy = 0.99 + hop * 0.02;
         break;
       }
       case 'WALK_B': {
-        const t = animTime * 10.5 * agility;
-        const stride = Math.sin(t);
-        const hop = Math.abs(stride);
-
-        legs.ox = -stride * 4.5;
-        legs.oy = -hop * 4.5;
-        legs.skewX = 0.08 - stride * 0.06;
-
-        torso.ox = -3;
-        torso.oy = -hop * 7;
-        torso.rot = -0.09;
-        torso.skewX = 0.1;
-
-        head.ox = -5 + Math.sin(t - 0.3) * 1.5;
-        head.oy = -Math.abs(Math.sin(t - 0.3)) * 8;
-        head.rot = -0.06;
+        const hop = Math.abs(Math.sin(animTime * 9.5 * agility));
+        oy = -Math.round(hop * 3.5);
+        rot = -0.05;
         break;
       }
       case 'DASH_F': {
-        const pulse = Math.sin(animTime * 34);
-        legs.ox = -8;
-        legs.skewX = -0.28;
-        legs.sx = 1.12;
-        legs.sy = 0.9;
-
-        torso.ox = 10;
-        torso.oy = -4 + pulse * 2;
-        torso.rot = 0.24;
-        torso.skewX = -0.34;
-        torso.sx = 1.14;
-
-        head.ox = 18;
-        head.oy = -3 + pulse * 2;
-        head.rot = 0.18;
-        head.skewX = -0.2;
+        ox = 4;
+        oy = -3;
+        rot = 0.14;
+        sx = 1.06;
+        sy = 0.96;
         break;
       }
       case 'DASH_B': {
-        legs.ox = 6;
-        legs.oy = -6;
-        legs.skewX = 0.22;
-        legs.sx = 1.08;
-        legs.sy = 0.92;
-
-        torso.ox = -9;
-        torso.oy = -8;
-        torso.rot = -0.2;
-        torso.skewX = 0.24;
-
-        head.ox = -15;
-        head.oy = -7;
-        head.rot = -0.14;
+        ox = -4;
+        oy = -4;
+        rot = -0.12;
         break;
       }
       case 'CROUCH': {
-        legs.sx = 1.24;
-        legs.sy = 0.64;
-        legs.skewX = -0.05;
-
-        torso.oy = Math.round(dh * 0.22);
-        torso.sx = 1.16;
-        torso.sy = 0.72;
-        torso.rot = 0.1;
-        torso.skewX = -0.1;
-
-        head.oy = Math.round(dh * 0.31);
-        head.ox = 4;
-        head.rot = 0.06;
+        sx = 1.08;
+        sy = 0.8;
         break;
       }
       case 'CHARGE': {
-        const pulse = Math.sin(animTime * 24);
-        const tremor = Math.sin(animTime * 78) * 2.8;
-        const swell = Math.min(0.09, chargeTimer * 0.045);
-
-        legs.sx = 1.1 + swell * 0.6;
-        legs.sy = 0.92;
-        legs.ox = tremor * 0.5;
-
-        torso.ox = tremor;
-        torso.oy = -Math.abs(pulse) * 4;
-        torso.sx = 1.08 + swell + pulse * 0.03;
-        torso.sy = 0.96 + swell - pulse * 0.02;
-        torso.rot = -0.04;
-
-        head.ox = tremor * 1.3;
-        head.oy = -Math.abs(pulse) * 6;
-        head.rot = -0.07;
+        const tremor = Math.sin(animTime * 68) * 1.6;
+        const swell = Math.min(0.05, chargeTimer * 0.025);
+        ox = tremor;
+        sx = 1.04 + swell;
+        sy = 0.98 + swell * 0.5;
         break;
       }
       case 'JUMP':
       case 'ATTACK_AIR': {
-        const airTilt = Math.max(-0.22, Math.min(0.28, (vx * facing) / 1400));
+        const airTilt = Math.max(-0.14, Math.min(0.18, (vx * facing) / 1800));
         if (vy < -140) {
-          legs.sx = 0.86;
-          legs.sy = 1.18;
-          legs.ox = -3;
-          torso.sx = 0.9;
-          torso.sy = 1.14;
-          torso.rot = airTilt * 0.8;
-          head.oy = -4;
-          head.rot = airTilt * 0.6;
+          sx = 0.95;
+          sy = 1.06;
         } else if (vy > 160) {
-          legs.sx = 1.08;
-          legs.sy = 0.95;
-          torso.ox = 2;
-          torso.rot = airTilt * 0.6 - 0.04;
-          head.oy = 2;
-        } else {
-          // Apex tuck
-          legs.oy = -8;
-          legs.sy = 0.86;
-          legs.sx = 1.1;
-          torso.rot = airTilt;
-          head.oy = 2;
+          sx = 1.04;
+          sy = 0.97;
         }
-        if (state === 'ATTACK_AIR') {
-          inActiveSmear = true;
-          torso.ox += 14;
-          torso.skewX = -0.22;
-          torso.rot += 0.2;
-          head.ox += 10;
-          legs.ox += 8;
-        }
+        rot = state === 'ATTACK_AIR' ? airTilt + 0.12 : airTilt;
+        if (state === 'ATTACK_AIR') inActiveSmear = true;
         break;
       }
       case 'ATTACK_LIGHT':
@@ -623,285 +524,149 @@ export class SpriteLoader {
         const active = (move && move.active) || 6;
         const recovery = (move && move.recovery) || 12;
         const f = stateFrame;
-
         const isHeavy = state === 'ATTACK_HEAVY';
         const isMed = state === 'ATTACK_MEDIUM';
-        const isSpec = state === 'ATTACK_SPECIAL' || state === 'ATTACK_SUPER';
 
         if (f < startup) {
-          // Phase 1: Exaggerated anticipation wind-up (legs planted, torso coils back!)
           const k = startup > 0 ? Math.min(1, f / startup) : 1;
-          const pull = isHeavy ? 24 : isMed ? 18 : isSpec ? 20 : 12;
-
-          legs.sx = 1.08;
-          legs.sy = 0.94;
-          legs.ox = -pull * 0.22 * k;
-
-          torso.ox = -pull * k;
-          torso.rot = (isAntiAir ? 0.12 : -0.24) * k;
-          torso.skewX = 0.22 * k;
-          torso.sx = 1 - 0.08 * k;
-          torso.sy = isAntiAir ? 0.82 : 1 - 0.05 * k;
-
-          head.ox = -pull * 0.65 * k;
-          head.oy = isAntiAir ? 6 * k : 2 * k;
-          head.rot = -0.08 * k;
+          ox = -(isHeavy ? 8 : 5) * k;
+          rot = -0.06 * k;
         } else if (f < startup + active) {
-          // Phase 2: Explosive forward strike (torso rockets ahead of legs!)
           inActiveSmear = true;
-          const k = Math.min(1, (f - startup) / Math.max(1, active * 0.4));
-          if (isAntiAir) {
-            legs.ox = 6;
-            legs.sy = 1.12;
-            torso.ox = 18 + k * 8;
-            torso.oy = -22 - k * 14;
-            torso.rot = -0.18;
-            torso.skewX = -0.22;
-            torso.sy = 1.2;
-            head.ox = 14 + k * 6;
-            head.oy = -26 - k * 14;
-            head.rot = -0.2;
-          } else {
-            const reach = isHeavy ? 40 : isMed ? 32 : isSpec ? 26 : 22;
-            legs.ox = reach * 0.25 * (0.7 + 0.3 * k);
-            legs.sx = 1.12;
-            legs.skewX = -0.14;
-
-            torso.ox = reach * (0.75 + 0.25 * k);
-            torso.rot = isHeavy ? 0.28 : isMed ? 0.24 : isSpec ? 0.16 : 0.18;
-            torso.skewX = isHeavy ? -0.34 : isMed ? -0.26 : -0.18;
-            torso.sx = isHeavy ? 1.28 : isMed ? 1.2 : 1.15;
-            torso.sy = isHeavy ? 0.86 : isMed ? 0.9 : 0.94;
-            if (isSpec) torso.ox += Math.sin(animTime * 55) * 4;
-
-            head.ox = reach * 0.68 * (0.75 + 0.25 * k);
-            head.rot = isHeavy ? 0.16 : 0.12;
-          }
+          ox = isHeavy ? 14 : isMed ? 10 : 7;
+          rot = isAntiAir ? -0.07 : (isHeavy ? 0.1 : 0.07);
+          if (isAntiAir) oy = -10;
         } else {
-          // Phase 3: Elastic recovery with short overshoot
           const r = Math.min(1, (f - startup - active) / Math.max(1, recovery));
           const easeOut = 1 - r;
-          const overshoot = Math.sin(r * Math.PI * 1.35) * easeOut * 5;
-          const reach = isHeavy ? 26 : isMed ? 19 : 14;
-
-          torso.ox = reach * easeOut - overshoot;
-          torso.rot = (isHeavy ? 0.2 : 0.12) * easeOut;
-          torso.skewX = -0.16 * easeOut;
-          torso.sx = 1 + 0.1 * easeOut;
-          torso.sy = 1 - 0.06 * easeOut;
-
-          head.ox = reach * 0.65 * easeOut - overshoot * 0.6;
-          head.rot = 0.08 * easeOut;
-          legs.ox = reach * 0.2 * easeOut;
+          ox = (isHeavy ? 10 : 6) * easeOut;
+          rot = 0.06 * easeOut;
         }
         break;
       }
       case 'BLOCK_STAND':
       case 'BLOCK_CROUCH': {
-        const recoil = stateFrame < 6 ? (6 - stateFrame) * 1.4 : 0;
-        const crouch = state === 'BLOCK_CROUCH';
-
-        legs.sx = 1.14;
-        legs.sy = crouch ? 0.66 : 0.94;
-        legs.ox = -recoil * 0.4;
-
-        torso.ox = -8 - recoil;
-        torso.oy = crouch ? Math.round(dh * 0.2) : 0;
-        torso.rot = -0.16;
-        torso.skewX = 0.14;
-        torso.sy = crouch ? 0.72 : 0.96;
-
-        head.ox = -10 - recoil;
-        head.oy = crouch ? Math.round(dh * 0.28) : 2;
-        head.rot = -0.12;
+        const recoil = stateFrame < 6 ? (6 - stateFrame) * 0.9 : 0;
+        ox = -4 - recoil;
+        rot = -0.06;
+        if (state === 'BLOCK_CROUCH') {
+          sx = 1.06;
+          sy = 0.8;
+        }
         break;
       }
       case 'HITSTUN': {
-        // Head recoils FIRST before torso with sharp impact tremor!
-        const jitter = stateFrame < 7 ? Math.sin(stateFrame * 2.8) * 5.5 : 0;
-        legs.ox = -4 + jitter * 0.3;
-        legs.skewX = 0.08;
-
-        torso.ox = -14 + jitter * 0.7;
-        torso.rot = -0.24;
-        torso.skewX = 0.2;
-        torso.sy = 1.05;
-
-        head.ox = -24 + jitter;
-        head.oy = -2;
-        head.rot = -0.34;
-        head.skewX = 0.26;
+        const jitter = stateFrame < 6 ? Math.sin(stateFrame * 2.8) * 3 : 0;
+        ox = -8 + jitter;
+        rot = -0.12;
         break;
       }
       case 'KNOCKDOWN':
       case 'DEFEAT': {
-        useUnifiedBody = true;
         if (!grounded && state === 'KNOCKDOWN') {
-          // Spinning parabolic tumble while launched through the air
-          unified.rot = -Math.min(4.8, stateFrame * 0.22);
-          unified.oy = -26;
+          rot = -Math.min(4.8, stateFrame * 0.22);
+          oy = -24;
         } else {
           const t = Math.min(1, stateFrame / 14);
-          unified.rot = -1.52 * (1 - (1 - t) * (1 - t));
-          unified.oy = -16 * t;
+          rot = -1.52 * (1 - (1 - t) * (1 - t));
+          oy = -14 * t;
         }
         break;
       }
       case 'GETUP': {
-        useUnifiedBody = true;
         const k = Math.max(0, 1 - stateFrame / 16);
-        unified.rot = -0.62 * k;
-        unified.sy = 0.84 + 0.16 * (1 - k);
+        rot = -0.5 * k;
+        sy = 0.9 + 0.1 * (1 - k);
         break;
       }
       case 'VICTORY': {
-        const hop = Math.abs(Math.sin(animTime * 6.5));
-        legs.oy = -hop * 12;
-        torso.oy = -hop * 15;
-        torso.sy = 1 + Math.sin(animTime * 6.5) * 0.05;
-        head.oy = -Math.abs(Math.sin(animTime * 6.5 - 0.2)) * 17;
-        head.rot = Math.sin(animTime * 3.2) * 0.08;
+        const hop = Math.abs(Math.sin(animTime * 6.0));
+        oy = -Math.round(hop * 8);
         break;
       }
       default:
         break;
     }
 
-    // Blend real 4x4 motion profile keyframe data across the 3 slices (preserving feet anchor)
-    const mp = this._sampleMotionProfile(state, animTime, stateFrame, agility);
-    if (mp && !useUnifiedBody) {
-      const mpLag = this._sampleMotionProfile(state, Math.max(0, animTime - 0.08), Math.max(0, stateFrame - 3), agility) || mp;
-      const wBase = 0.42;
-      legs.ox += mp.offsetX * 0.16 * wBase;
-      legs.sx *= 1 + (mp.scaleX - 1) * 0.25 * wBase;
-      legs.sy *= 1 + (mp.scaleY - 1) * 0.25 * wBase;
-
-      torso.ox += mp.offsetX * 0.65 * wBase;
-      torso.oy += mp.offsetY * 0.35 * wBase;
-      torso.skewX += -mp.lean * 0.45 * wBase;
-      torso.rot += mp.lean * 0.32 * wBase;
-      torso.sx *= 1 + (mp.scaleX - 1) * 0.45 * wBase;
-      torso.sy *= 1 + (mp.scaleY - 1) * 0.35 * wBase;
-
-      head.ox += mpLag.offsetX * 0.55 * wBase;
-      head.oy += mpLag.offsetY * 0.32 * wBase;
-      head.rot += mpLag.lean * 0.26 * wBase;
+    if (landingSquash > 0.01 && (state === 'IDLE' || state === 'WALK_F' || state === 'WALK_B' || state === 'CROUCH')) {
+      sx *= 1 + landingSquash * 0.1;
+      sy *= 1 - landingSquash * 0.08;
     }
-
-    // Apply elastic landing squash across slices (head lags behind slightly!)
-    if (landingSquash > 0.01 && !useUnifiedBody && (state === 'IDLE' || state === 'WALK_F' || state === 'WALK_B' || state === 'CROUCH' || state === 'DASH_F' || state === 'DASH_B')) {
-      legs.sx *= 1 + landingSquash * 0.28;
-      legs.sy *= 1 - landingSquash * 0.22;
-      torso.oy += Math.round(landingSquash * 12);
-      torso.sx *= 1 + landingSquash * 0.18;
-      torso.sy *= 1 - landingSquash * 0.14;
-      head.oy += Math.round(landingSquash * 16);
-    }
-
-    const drawSlice = (sy, sh, dst, pose) => {
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.translate(Math.round(pose.ox), Math.round(pose.oy));
-      if (pose.rot !== 0) ctx.rotate(pose.rot);
-      if (pose.skewX !== 0) ctx.transform(1, 0, pose.skewX, 1, 0, 0);
-      if (pose.sx !== 1 || pose.sy !== 1) ctx.scale(pose.sx, pose.sy);
-      drawPixelCanvasTinted(ctx, img, 0, sy, iw, sh, dst.dx, dst.dy, dst.dw, dst.dh, tintColor);
-      ctx.restore();
-    };
 
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.scale(facing, 1);
+    ctx.translate(Math.round(ox), Math.round(oy));
+    if (rot !== 0) ctx.rotate(rot);
+    if (sx !== 1 || sy !== 1) ctx.scale(sx, sy);
 
-    if (useUnifiedBody) {
-      ctx.translate(Math.round(unified.ox), Math.round(unified.oy));
-      if (unified.rot !== 0) ctx.rotate(unified.rot);
-      ctx.scale(unified.sx, unified.sy);
-      drawPixelCanvasTinted(ctx, img, 0, 0, iw, ih, Math.round(-dw * 0.5), Math.round(-dh), dw, dh, tintColor);
-    } else {
-      // Draw bottom-to-top: Legs -> Torso -> Head
-      drawSlice(syL, shL, dstL, legs);
-      drawSlice(syT, shT, dstT, torso);
-      drawSlice(syH, shH, dstH, head);
-    }
+    // Draw intact single whole sprite anchored cleanly at feet (0, 0)
+    drawPixelCanvasTinted(ctx, img, 0, 0, iw, ih, Math.round(-dw * 0.5), Math.round(-dh), dw, dh, tintColor);
 
-    // Flashing Pixel Guard Shield Barrier when blocking
     if (!tintColor && (state === 'BLOCK_STAND' || state === 'BLOCK_CROUCH')) {
       const flash = blockFlashFrames > 0 && Math.floor(blockFlashFrames) % 2 === 0;
-      const syTop = state === 'BLOCK_CROUCH' ? -Math.round(dh * 0.72) : -Math.round(dh * 0.94);
-      const bh = state === 'BLOCK_CROUCH' ? Math.round(dh * 0.62) : Math.round(dh * 0.76);
-      const bx = Math.round(dw * 0.36);
+      const syTop = state === 'BLOCK_CROUCH' ? -Math.round(dh * 0.7) : -Math.round(dh * 0.92);
+      const bh = state === 'BLOCK_CROUCH' ? Math.round(dh * 0.6) : Math.round(dh * 0.74);
+      const bx = Math.round(dw * 0.34);
       ctx.fillStyle = flash ? '#ffffff' : '#38bdf8';
       ctx.fillRect(bx, syTop, flash ? 10 : 7, bh);
       ctx.fillStyle = '#e0f2fe';
       ctx.fillRect(bx + 2, syTop + 6, 3, Math.max(8, bh - 12));
-      if (flash) {
-        ctx.fillStyle = '#7dd3fc';
-        ctx.fillRect(bx + 8, syTop + 8, 6, bh - 16);
-      }
     }
 
-    // Bold Full-Hitbox Pixel Smear Arcs / Punches / Kicks
+    // Crisp hitbox attack smear effects (drawn in front of body, never distorting the sprite!)
     if (!tintColor && inActiveSmear) {
       if (state === 'ATTACK_LIGHT') {
-        const y0 = -Math.round(dh * 0.68);
+        const y0 = -Math.round(dh * 0.64);
         ctx.fillStyle = '#facc15';
-        ctx.fillRect(Math.round(dw * 0.16), y0 - 2, 66, 12);
+        ctx.fillRect(Math.round(dw * 0.18), y0 - 2, 58, 10);
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(Math.round(dw * 0.24), y0 + 1, 56, 6);
-        ctx.fillRect(Math.round(dw * 0.66), y0 - 7, 14, 22);
+        ctx.fillRect(Math.round(dw * 0.26), y0 + 1, 48, 4);
       } else if (state === 'ATTACK_MEDIUM' && isAntiAir) {
-        for (let i = 0; i < 8; i++) {
-          const a = 0.65 - i * 0.31;
-          const px = Math.round(dw * 0.08 + Math.cos(a) * 52);
-          const py = Math.round(-dh * 0.74 + Math.sin(a) * 66);
-          ctx.fillStyle = i < 2 ? auraColor : '#fbbf24';
-          ctx.fillRect(px, py, 14, 14);
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(px + 3, py + 3, 7, 7);
-        }
-      } else if (state === 'ATTACK_MEDIUM') {
         for (let i = 0; i < 7; i++) {
-          const a = -1.05 + i * 0.32;
-          const px = Math.round(dw * 0.22 + Math.cos(a) * 58);
-          const py = Math.round(-dh * 0.56 + Math.sin(a) * 40);
-          ctx.fillStyle = '#fbbf24';
-          ctx.fillRect(px, py, 13, 13);
-          if (i >= 1 && i <= 5) {
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(px + 3, py + 3, 7, 7);
-          }
-        }
-      } else if (state === 'ATTACK_HEAVY') {
-        for (let i = 0; i < 9; i++) {
-          const a = -1.18 + i * 0.29;
-          const px = Math.round(dw * 0.18 + Math.cos(a) * 74);
-          const py = Math.round(-dh * 0.58 + Math.sin(a) * 52);
-          ctx.fillStyle = i % 2 === 0 ? '#e11d48' : (i % 3 === 0 ? superAuraColor : auraColor);
-          ctx.fillRect(px, py, 16, 16);
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(px + 4, py + 4, 8, 8);
-        }
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(Math.round(dw * 0.14), -Math.round(dh * 0.74), 76, 5);
-        ctx.fillRect(Math.round(dw * 0.08), -Math.round(dh * 0.42), 82, 5);
-      } else if (state === 'ATTACK_AIR') {
-        for (let i = 0; i < 6; i++) {
-          const a = -0.6 + i * 0.32;
-          const px = Math.round(dw * 0.18 + Math.cos(a) * 48);
-          const py = Math.round(-dh * 0.36 + Math.sin(a) * 32);
-          ctx.fillStyle = auraColor;
+          const a = 0.6 - i * 0.32;
+          const px = Math.round(dw * 0.1 + Math.cos(a) * 48);
+          const py = Math.round(-dh * 0.72 + Math.sin(a) * 60);
+          ctx.fillStyle = i < 2 ? auraColor : '#fbbf24';
           ctx.fillRect(px, py, 12, 12);
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(px + 3, py + 3, 6, 6);
         }
-      } else if (state === 'ATTACK_SPECIAL' || state === 'ATTACK_SUPER') {
-        ctx.fillStyle = state === 'ATTACK_SUPER' ? superAuraColor : auraColor;
-        ctx.fillRect(Math.round(dw * 0.26), -Math.round(dh * 0.76), 54, Math.round(dh * 0.5));
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(Math.round(dw * 0.34), -Math.round(dh * 0.64), 38, Math.round(dh * 0.26));
+      } else if (state === 'ATTACK_MEDIUM') {
+        for (let i = 0; i < 6; i++) {
+          const a = -0.95 + i * 0.34;
+          const px = Math.round(dw * 0.2 + Math.cos(a) * 52);
+          const py = Math.round(-dh * 0.56 + Math.sin(a) * 36);
+          ctx.fillStyle = '#fbbf24';
+          ctx.fillRect(px, py, 11, 11);
+          if (i >= 1 && i <= 4) {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(px + 3, py + 3, 5, 5);
+          }
+        }
+      } else if (state === 'ATTACK_HEAVY') {
+        for (let i = 0; i < 8; i++) {
+          const a = -1.1 + i * 0.31;
+          const px = Math.round(dw * 0.18 + Math.cos(a) * 68);
+          const py = Math.round(-dh * 0.58 + Math.sin(a) * 46);
+          ctx.fillStyle = i % 2 === 0 ? '#e11d48' : superAuraColor;
+          ctx.fillRect(px, py, 14, 14);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(px + 4, py + 4, 6, 6);
+        }
+      } else if (state === 'ATTACK_AIR') {
+        for (let i = 0; i < 5; i++) {
+          const a = -0.5 + i * 0.34;
+          const px = Math.round(dw * 0.18 + Math.cos(a) * 44);
+          const py = Math.round(-dh * 0.36 + Math.sin(a) * 30);
+          ctx.fillStyle = auraColor;
+          ctx.fillRect(px, py, 10, 10);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(px + 2, py + 2, 5, 5);
+        }
       }
     }
+
     ctx.restore();
     return true;
   }

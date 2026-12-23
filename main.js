@@ -259,9 +259,16 @@ function renderRosterGrid() {
     img.alt = f.name;
     btn.appendChild(img);
 
+    if (f.isAnimated) {
+      const animBadge = document.createElement('span');
+      animBadge.className = 'slot-badge-anim';
+      animBadge.textContent = 'ANIM';
+      btn.appendChild(animBadge);
+    }
+
     const name = document.createElement('div');
     name.className = 'slot-name';
-    name.textContent = f.isBoss ? `★ ${f.name} — CHEFE` : f.name;
+    name.textContent = f.isBoss ? `★ ${f.name}` : f.name;
     btn.appendChild(name);
 
     btn.addEventListener('click', () => {
@@ -684,13 +691,13 @@ function handleUIInput(uiIn) {
     let changed = false;
     if (p1.leftPressed) { app.p1Index = (app.p1Index + len - 1) % len; changed = true; }
     if (p1.rightPressed) { app.p1Index = (app.p1Index + 1) % len; changed = true; }
-    if (p1.upPressed) { app.p1Index = (app.p1Index + len - 4) % len; changed = true; }
-    if (p1.downPressed) { app.p1Index = (app.p1Index + 4) % len; changed = true; }
+    if (p1.upPressed) { app.p1Index = (app.p1Index + len - 5) % len; changed = true; }
+    if (p1.downPressed) { app.p1Index = (app.p1Index + 5) % len; changed = true; }
 
     if (p2.leftPressed) { app.p2Index = (app.p2Index + len - 1) % len; changed = true; }
     if (p2.rightPressed) { app.p2Index = (app.p2Index + 1) % len; changed = true; }
-    if (p2.upPressed) { app.p2Index = (app.p2Index + len - 4) % len; changed = true; }
-    if (p2.downPressed) { app.p2Index = (app.p2Index + 4) % len; changed = true; }
+    if (p2.upPressed) { app.p2Index = (app.p2Index + len - 5) % len; changed = true; }
+    if (p2.downPressed) { app.p2Index = (app.p2Index + 5) % len; changed = true; }
     if (changed) {
       audio.playSfx('menuMove');
       renderRosterGrid();

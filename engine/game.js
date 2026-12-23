@@ -6,6 +6,7 @@ import { BattleworldStage, FLOOR_Y, WORLD_WIDTH } from '../stages/battleworld.js
 import { Fighter, STATE } from './fighter.js';
 import { CombatSystem } from './combat.js';
 import { FighterAI } from './ai.js';
+import { spriteLoader } from './spriteLoader.js';
 
 export const FIXED_DT = 1 / 60;
 const ROUND_TIME = 99;
@@ -608,6 +609,7 @@ export class BattleEngine {
         comboCount: f.comboCount,
         roundsWon: f.roundsWon,
         supersUsed: f.supersUsed,
+        anim: spriteLoader.getLastAnimState(f.def.id),
       })),
     };
   }

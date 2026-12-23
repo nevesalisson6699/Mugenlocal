@@ -109,6 +109,24 @@
       },
       "sheet": false,
       "meta": false
+    },
+    "striker": {
+      "idle": false,
+      "portrait": true,
+      "sheet": true,
+      "meta": true
+    },
+    "brawler": {
+      "idle": false,
+      "portrait": true,
+      "sheet": true,
+      "meta": true
+    },
+    "punk": {
+      "idle": false,
+      "portrait": true,
+      "sheet": true,
+      "meta": true
     }
   },
   "planets": {

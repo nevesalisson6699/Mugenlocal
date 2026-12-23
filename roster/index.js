@@ -1,7 +1,7 @@
 /**
- * MUGEN: BATTLEWORLD — Registro Modular de Lutadores (v0.5.2-beta — 17 Lutadores Jogáveis!)
+ * MUGEN: BATTLEWORLD — Registro Modular de Lutadores (v0.5.5-beta — 20 Lutadores Jogáveis!)
  *
- * Sprites PNG em `assets/sprites/<id>/` (`idle.png`, `portrait.png` e opcional `sheet.png` + `meta.json`).
+ * 17 lutadores clássicos (`idle.png`) + 3 animações reais multi-frame (`sheet.png` + `meta.json`).
  */
 
 import { goku } from './goku.js';
@@ -20,6 +20,9 @@ import { saitama } from './saitama.js';
 import { spiderman } from './spiderman.js';
 import { deadpool } from './deadpool.js';
 import { raphael } from './raphael.js';
+import { striker } from './striker.js';
+import { brawler } from './brawler.js';
+import { punk } from './punk.js';
 import { doom } from './doom.js';
 
 export const ROSTER = [
@@ -39,6 +42,9 @@ export const ROSTER = [
   spiderman,
   deadpool,
   raphael,
+  striker,
+  brawler,
+  punk,
   doom,
 ];
 
