@@ -73,6 +73,8 @@ export class Fighter {
     this.chargeSfxCooldown = 0;
     this.knockBounced = false;
     this.blockFlashFrames = 0;
+    this.isManualBlock = false;
+    this.specialCooldown = 0;
     this.lastTapDir = 0;
     this.lastTapTimer = 0;
     this.dashTimer = 0;
@@ -117,6 +119,8 @@ export class Fighter {
     this.chargeSfxCooldown = 0;
     this.knockBounced = false;
     this.blockFlashFrames = 0;
+    this.isManualBlock = false;
+    this.specialCooldown = 0;
     this.lastTapDir = 0;
     this.lastTapTimer = 0;
     this.dashTimer = 0;
@@ -221,11 +225,14 @@ export class Fighter {
     if (!base) return null;
 
     if (moveKey === 'light') {
-      const cancels = base.cancelInto ? ['medium', ...base.cancelInto.filter((c) => c !== 'medium')] : ['medium', 'heavy', 'special', 'super'];
+      const baseCancels = Array.isArray(base.cancelInto) ? base.cancelInto : ['heavy', 'special', 'super'];
+      const cancels = baseCancels.filter((c) => c !== 'medium');
+      if (!cancels.includes('heavy')) cancels.unshift('heavy');
       return { ...base, lungeSpeed: base.lungeSpeed || 190, cancelInto: cancels };
     }
     if (moveKey === 'heavy') {
-      return { ...base, lungeSpeed: base.lungeSpeed || 360 };
+      const baseCancels = Array.isArray(base.cancelInto) ? base.cancelInto : ['special', 'super'];
+      return { ...base, lungeSpeed: base.lungeSpeed || 360, cancelInto: baseCancels };
     }
     return base;
   }
@@ -301,6 +308,7 @@ export class Fighter {
     const move = this.getMoveDef(moveKey, isAntiAir);
     if (!move) return false;
     if (moveKey === 'super' && this.superMeter < 100) return false;
+    if (moveKey === 'special' && this.specialCooldown > 0) return false;
 
     this.currentMoveKey = moveKey;
     this.currentMove = move;
@@ -310,6 +318,7 @@ export class Fighter {
     this.moveHitCount = 0;
     this.moveLastHitFrame = -99;
     this.chargeTimer = 0;
+    this.isManualBlock = false;
 
     const map = {
       light: STATE.ATTACK_LIGHT,
@@ -337,6 +346,7 @@ export class Fighter {
       }
       if (audio) audio.playSfx('superFlash');
     } else if (moveKey === 'special') {
+      this.specialCooldown = 0.45;
       this._pushAfterimage();
       if (combat && combat.onSpecialActivate) {
         combat.onSpecialActivate(this, move);
@@ -359,14 +369,11 @@ export class Fighter {
     if (input.superPressed && this.superMeter >= 100 && cancels.includes('super')) {
       return this.startMove('super', combat, audio, stage);
     }
-    if ((input.specialPressed || (this._didQuarterCircleForward() && (input.lightPressed || input.mediumPressed || input.heavyPressed))) && cancels.includes('special')) {
+    if ((input.specialPressed || (this._didQuarterCircleForward() && (input.lightPressed || input.heavyPressed))) && cancels.includes('special')) {
       return this.startMove('special', combat, audio, stage);
     }
     if (input.heavyPressed && cancels.includes('heavy')) {
       return this.startMove('heavy', combat, audio, stage);
-    }
-    if (input.mediumPressed && cancels.includes('medium')) {
-      return this.startMove('medium', combat, audio, stage, { isAntiAir: Boolean(input.up || input.down) });
     }
     return false;
   }
@@ -391,6 +398,7 @@ export class Fighter {
     if (this.landingSquash > 0) this.landingSquash = Math.max(0, this.landingSquash - dt * 7);
     if (this.dustCooldown > 0) this.dustCooldown -= dt;
     if (this.chargeSfxCooldown > 0) this.chargeSfxCooldown -= dt;
+    if (this.specialCooldown > 0) this.specialCooldown = Math.max(0, this.specialCooldown - dt);
     if (this.lastTapTimer > 0) {
       this.lastTapTimer = Math.max(0, this.lastTapTimer - dt);
       if (this.lastTapTimer === 0) this.lastTapDir = 0;
@@ -408,8 +416,8 @@ export class Fighter {
       if (this.afterimages[i].alpha <= 0) this.afterimages.splice(i, 1);
     }
 
-    // Auto-face opponent when idle/walking/crouching/charging
-    if (opponent && this.grounded && this.isActionable && Math.abs(opponent.x - this.x) > 8) {
+    // Auto-face opponent when idle/walking/crouching/charging/manual blocking
+    if (opponent && this.grounded && (this.isActionable || (this.isBlocking && this.stunFrames <= 0)) && Math.abs(opponent.x - this.x) > 8) {
       this.facing = opponent.x >= this.x ? 1 : -1;
     }
 
@@ -426,11 +434,33 @@ export class Fighter {
       return;
     }
 
-    if (this.state === STATE.HITSTUN || this.state === STATE.BLOCK_STAND || this.state === STATE.BLOCK_CROUCH) {
+    if (this.state === STATE.HITSTUN) {
       this.chargeTimer = 0;
+      this.isManualBlock = false;
       this.stunFrames -= dtFrames;
       this.vx *= this.grounded ? 0.86 : 0.985;
       if (this.stunFrames <= 0) {
+        this.state = this.grounded ? STATE.IDLE : STATE.JUMP;
+        this.stateFrame = 0;
+      }
+      this._applyPhysics(dt, stage, audio);
+      return;
+    }
+
+    if (this.state === STATE.BLOCK_STAND || this.state === STATE.BLOCK_CROUCH) {
+      this.chargeTimer = 0;
+      if (this.stunFrames > 0) {
+        this.stunFrames = Math.max(0, this.stunFrames - dtFrames);
+        this.vx *= this.grounded ? 0.84 : 0.985;
+      } else if (canControl && input && input.block && this.grounded) {
+        // Stay actively guarding while holding the dedicated Defense key (I)
+        this.state = input.down ? STATE.BLOCK_CROUCH : STATE.BLOCK_STAND;
+        this.isManualBlock = true;
+        this.vx *= 0.72;
+        this._applyPhysics(dt, stage, audio);
+        return;
+      } else {
+        this.isManualBlock = false;
         this.state = this.grounded ? STATE.IDLE : STATE.JUMP;
         this.stateFrame = 0;
       }
@@ -486,12 +516,17 @@ export class Fighter {
           } else if (input.heavyPressed) {
             this.dashTimer = 0;
             this.startMove('heavy', combat, audio, stage);
-          } else if (input.mediumPressed) {
-            this.dashTimer = 0;
-            this.startMove('medium', combat, audio, stage, { isAntiAir: Boolean(input.up || input.down) });
           } else if (input.lightPressed) {
             this.dashTimer = 0;
             this.startMove('light', combat, audio, stage);
+          } else if (input.block) {
+            this.dashTimer = 0;
+            this.state = input.down ? STATE.BLOCK_CROUCH : STATE.BLOCK_STAND;
+            this.stateFrame = 0;
+            this.stunFrames = 0;
+            this.isManualBlock = true;
+            this.chargeTimer = 0;
+            this.vx *= 0.65;
           } else if (input.up) {
             this.dashTimer = 0;
             this.vy = this.def.attributes.jumpVelocity;
@@ -537,14 +572,19 @@ export class Fighter {
             // Super priority
             if (input.superPressed && this.superMeter >= 100) {
               this.startMove('super', combat, audio, stage);
-            } else if (input.specialPressed || (qcf && (input.lightPressed || input.mediumPressed || input.heavyPressed))) {
+            } else if (input.specialPressed || (qcf && (input.lightPressed || input.heavyPressed))) {
               this.startMove('special', combat, audio, stage);
             } else if (input.heavyPressed) {
               this.startMove('heavy', combat, audio, stage);
-            } else if (input.mediumPressed) {
-              this.startMove('medium', combat, audio, stage, { isAntiAir: Boolean(input.up || input.down) });
             } else if (input.lightPressed) {
               this.startMove('light', combat, audio, stage);
+            } else if (input.block) {
+              this.state = input.down ? STATE.BLOCK_CROUCH : STATE.BLOCK_STAND;
+              this.stateFrame = 0;
+              this.stunFrames = 0;
+              this.isManualBlock = true;
+              this.chargeTimer = 0;
+              this.vx *= 0.65;
             } else if (input.charge) {
               this.state = STATE.CHARGE;
               this.vx *= 0.65;
@@ -606,7 +646,7 @@ export class Fighter {
       } else {
         this.chargeTimer = 0;
         // Air attack
-        if (input.lightPressed || input.mediumPressed || input.heavyPressed || input.specialPressed) {
+        if (input.lightPressed || input.heavyPressed || input.specialPressed) {
           this.startMove('air', combat, audio, stage);
         }
       }

@@ -111,7 +111,7 @@ export const striker = {
     },
     special: {
       name: 'Sequência Quádrupla',
-      command: '↓ → + Atk  ou  L',
+      command: 'L',
       kind: 'dash_orb',
       startup: 8,
       active: 18,

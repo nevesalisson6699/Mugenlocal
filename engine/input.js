@@ -18,7 +18,7 @@ function emptyPlayerState() {
     down: false,
     charge: false,
     light: false,
-    medium: false,
+    block: false,
     heavy: false,
     special: false,
     super: false,
@@ -27,7 +27,7 @@ function emptyPlayerState() {
     pause: false,
     chargePressed: false,
     lightPressed: false,
-    mediumPressed: false,
+    blockPressed: false,
     heavyPressed: false,
     specialPressed: false,
     superPressed: false,
@@ -144,7 +144,7 @@ export class InputManager {
     const confirmPressed = justBtn(0);
     const backPressed = justBtn(1);
     const lightPressed = justBtn(2);
-    const mediumPressed = confirmPressed;
+    const blockPressed = confirmPressed;
     const heavyPressed = justBtn(3);
     const specialPressed = backPressed;
     const charge = btn(4) || btn(6);
@@ -154,7 +154,7 @@ export class InputManager {
 
     if (
       this.onUserGesture &&
-      (confirmPressed || lightPressed || mediumPressed || heavyPressed || specialPressed || superPressed || pausePressed || chargePressed)
+      (confirmPressed || lightPressed || blockPressed || heavyPressed || specialPressed || superPressed || pausePressed || chargePressed)
     ) {
       this.onUserGesture();
     }
@@ -166,7 +166,7 @@ export class InputManager {
       down,
       charge,
       light: btn(2),
-      medium: btn(0),
+      block: btn(0),
       heavy: btn(3),
       special: btn(1),
       super: btn(5) || btn(7),
@@ -179,7 +179,7 @@ export class InputManager {
       downPressed,
       chargePressed,
       lightPressed,
-      mediumPressed,
+      blockPressed,
       heavyPressed,
       specialPressed,
       superPressed,
@@ -205,7 +205,7 @@ export class InputManager {
     p1.down = this._hasKey(['KeyS']);
     p1.charge = this._hasKey(['Space']);
     p1.light = this._hasKey(['KeyJ']);
-    p1.medium = this._hasKey(['KeyI']);
+    p1.block = this._hasKey(['KeyI']);
     p1.heavy = this._hasKey(['KeyK']);
     p1.special = this._hasKey(['KeyL']);
     p1.super = this._hasKey(['KeyP']);
@@ -220,7 +220,7 @@ export class InputManager {
     p1.downPressed = this._pressedKey(['KeyS']);
     p1.chargePressed = this._pressedKey(['Space']);
     p1.lightPressed = this._pressedKey(['KeyJ']);
-    p1.mediumPressed = this._pressedKey(['KeyI']);
+    p1.blockPressed = this._pressedKey(['KeyI']);
     p1.heavyPressed = this._pressedKey(['KeyK']);
     p1.specialPressed = this._pressedKey(['KeyL']);
     p1.superPressed = this._pressedKey(['KeyP']);
@@ -235,7 +235,7 @@ export class InputManager {
     p2.down = this._hasKey(['ArrowDown']);
     p2.charge = this._hasKey(['Numpad0', 'ShiftRight']);
     p2.light = this._hasKey(['Numpad1', 'KeyN']);
-    p2.medium = this._hasKey(['Numpad2', 'KeyM']);
+    p2.block = this._hasKey(['Numpad2', 'KeyM']);
     p2.heavy = this._hasKey(['Numpad3', 'Comma']);
     p2.special = this._hasKey(['Numpad4', 'Period']);
     p2.super = this._hasKey(['Numpad5', 'Slash']);
@@ -249,7 +249,7 @@ export class InputManager {
     p2.downPressed = this._pressedKey(['ArrowDown']);
     p2.chargePressed = this._pressedKey(['Numpad0', 'ShiftRight']);
     p2.lightPressed = this._pressedKey(['Numpad1', 'KeyN']);
-    p2.mediumPressed = this._pressedKey(['Numpad2', 'KeyM']);
+    p2.blockPressed = this._pressedKey(['Numpad2', 'KeyM']);
     p2.heavyPressed = this._pressedKey(['Numpad3', 'Comma']);
     p2.specialPressed = this._pressedKey(['Numpad4', 'Period']);
     p2.superPressed = this._pressedKey(['Numpad5', 'Slash']);

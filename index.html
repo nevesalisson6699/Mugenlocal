@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MUGEN: BATTLEWORLD (v0.5 Beta)</title>
+  <title>MUGEN: BATTLEWORLD (v0.5.6 Beta)</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -29,7 +29,7 @@
 
       <div class="menu-bottom-bar">
         <div class="footer-hint">W/S MOVER • ENTER/J CONFIRMAR • F2 HITBOX • F11 FULLSCREEN</div>
-        <div id="menu-version-footer" class="corner-version">v0.5.0-beta</div>
+        <div id="menu-version-footer" class="corner-version">v0.5.6-beta</div>
       </div>
     </section>
 
@@ -97,7 +97,7 @@
             </div>
             <div class="tut-desc">
               <strong>MOVER / PULAR / AGACHAR</strong>
-              <span>Segure <em>← para trás</em> para defender • <kbd class="kbd-key mini">ESC</kbd> Pausa</span>
+              <span>Segure <kbd class="kbd-key mini">I</kbd> para defender • <kbd class="kbd-key mini">ESC</kbd> Pausa</span>
             </div>
           </div>
 
@@ -110,11 +110,11 @@
           </div>
 
           <div class="tut-attacks">
-            <div class="atk-chip atk-light"><kbd class="kbd-key">J</kbd><span>LEVE</span></div>
-            <div class="atk-chip atk-med"><kbd class="kbd-key">I</kbd><span>MÉDIO<br><small>W/S+I ANTIAÉREO</small></span></div>
-            <div class="atk-chip atk-heavy"><kbd class="kbd-key">K</kbd><span>PESADO</span></div>
-            <div class="atk-chip atk-spec"><kbd class="kbd-key">L</kbd><span>ESPECIAL</span></div>
-            <div class="atk-chip atk-super"><kbd class="kbd-key">P</kbd><span>SUPER<br><small>100% BARRA</small></span></div>
+            <div class="atk-chip atk-light"><kbd class="kbd-key">J</kbd><span>SOCO<br><small>RÁPIDO</small></span></div>
+            <div class="atk-chip atk-heavy"><kbd class="kbd-key">K</kbd><span>CHUTE<br><small>IMPACTO</small></span></div>
+            <div class="atk-chip atk-def"><kbd class="kbd-key">I</kbd><span>DEFESA<br><small>SEGURAR</small></span></div>
+            <div class="atk-chip atk-spec"><kbd class="kbd-key">L</kbd><span>PODER SIMPLES<br><small>DO LUTADOR</small></span></div>
+            <div class="atk-chip atk-super"><kbd class="kbd-key">P</kbd><span>ESPECIAL<br><small>100% BARRA</small></span></div>
           </div>
         </div>
 
@@ -126,28 +126,28 @@
             <div class="tut-sub-label">LOCAL 2P (TECLADO)</div>
             <div class="tut-compact-line"><kbd class="kbd-key mini">←↑↓→</kbd> Mover &nbsp;•&nbsp; <kbd class="kbd-key mini">Num0 / Shift Dir</kbd> Carregar</div>
             <div class="tut-compact-line">
-              <kbd class="kbd-key mini">1 / N</kbd> Leve &nbsp;
-              <kbd class="kbd-key mini">2 / M</kbd> Médio &nbsp;
-              <kbd class="kbd-key mini">3 / ,</kbd> Pesado
+              <kbd class="kbd-key mini">1 / N</kbd> Soco &nbsp;
+              <kbd class="kbd-key mini">2 / M</kbd> Defesa &nbsp;
+              <kbd class="kbd-key mini">3 / ,</kbd> Chute
             </div>
             <div class="tut-compact-line">
-              <kbd class="kbd-key mini">4 / .</kbd> Especial &nbsp;•&nbsp;
-              <kbd class="kbd-key mini gold">5 / /</kbd> SUPER
+              <kbd class="kbd-key mini">4 / .</kbd> Poder &nbsp;•&nbsp;
+              <kbd class="kbd-key mini gold">5 / /</kbd> Especial
             </div>
           </div>
 
           <div class="tut-sub-block">
             <div class="tut-sub-label">GAMEPAD (P1 / P2)</div>
-            <div class="tut-compact-line"><kbd class="kbd-key mini">D-Pad / Analógico</kbd> Mover &amp; Defender</div>
+            <div class="tut-compact-line"><kbd class="kbd-key mini">D-Pad / Analógico</kbd> Mover</div>
             <div class="tut-compact-line">
-              <kbd class="kbd-key mini">X/□</kbd> Leve &nbsp;
-              <kbd class="kbd-key mini">A/✕</kbd> Médio &nbsp;
-              <kbd class="kbd-key mini">Y/△</kbd> Pesado &nbsp;
-              <kbd class="kbd-key mini">B/○</kbd> Especial
+              <kbd class="kbd-key mini">X/□</kbd> Soco &nbsp;
+              <kbd class="kbd-key mini">Y/△</kbd> Chute &nbsp;
+              <kbd class="kbd-key mini">A/✕</kbd> Defesa &nbsp;
+              <kbd class="kbd-key mini">B/○</kbd> Poder
             </div>
             <div class="tut-compact-line">
               <kbd class="kbd-key mini">LB / LT</kbd> Carregar &nbsp;•&nbsp;
-              <kbd class="kbd-key mini gold">RB / RT</kbd> SUPER &nbsp;•&nbsp;
+              <kbd class="kbd-key mini gold">RB / RT</kbd> Especial &nbsp;•&nbsp;
               <kbd class="kbd-key mini">START</kbd> Pausa
             </div>
           </div>
@@ -328,10 +328,10 @@
           <div class="opt-col">
             <h3>CONTROLES</h3>
             <div class="controls-box">
-              <div><strong>Teclado P1:</strong> <code>WASD</code> Mover • <code>ESPAÇO</code> Carregar • <code>J</code> Leve • <code>I</code> Médio (<code>W/S+I</code> Antiaéreo) • <code>K</code> Pesado • <code>L</code> Especial • <code>P</code> SUPER • <code>ESC</code> Pause</div>
-              <div><strong>Teclado P2:</strong> <code>Setas</code> Mover • <code>Num0/Shift Dir</code> Carregar • <code>Num1/N</code> Leve • <code>Num2/M</code> Médio • <code>Num3/,</code> Pesado • <code>Num4/.</code> Especial • <code>Num5//</code> SUPER</div>
-              <div><strong>Especial Alt.:</strong> <code>↓ → + Ataque</code></div>
-              <div><strong>Gamepad (1/2):</strong> D-Pad/Analógico • <code>X/□</code> Leve • <code>A/✕</code> Médio • <code>Y/△</code> Pesado • <code>B/○</code> Especial • <code>LB/LT</code> Carregar • <code>RB/RT</code> SUPER • <code>Start</code> Pause</div>
+              <div><strong>Teclado P1:</strong> <code>WASD</code> Mover • <code>ESPAÇO</code> Carregar • <code>J</code> Soco • <code>K</code> Chute • <code>I</code> Defesa (segurar) • <code>L</code> Poder Simples • <code>P</code> Especial (100%) • <code>ESC</code> Pause</div>
+              <div><strong>Teclado P2:</strong> <code>Setas</code> Mover • <code>Num0/Shift Dir</code> Carregar • <code>Num1/N</code> Soco • <code>Num2/M</code> Defesa (segurar) • <code>Num3/,</code> Chute • <code>Num4/.</code> Poder Simples • <code>Num5//</code> Especial</div>
+              <div><strong>Poder Simples Alt.:</strong> <code>↓ → + Soco/Chute</code></div>
+              <div><strong>Gamepad (1/2):</strong> D-Pad/Analógico • <code>X/□</code> Soco • <code>Y/△</code> Chute • <code>A/✕</code> Defesa • <code>B/○</code> Poder Simples • <code>LB/LT</code> Carregar • <code>RB/RT</code> Especial • <code>Start</code> Pause</div>
               <div id="gamepad-status" class="gamepad-status">Controles conectados: nenhum detectado</div>
             </div>
           </div>

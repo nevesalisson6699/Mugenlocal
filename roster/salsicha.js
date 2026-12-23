@@ -99,7 +99,7 @@ export const salsicha = {
     },
     special: {
       name: 'Chute Voador do Medo',
-      command: '↓ → + Atk  ou  L',
+      command: 'L',
       kind: 'blink_kick',
       startup: 9,
       active: 16,
@@ -118,7 +118,7 @@ export const salsicha = {
     },
     super: {
       name: '1% do Poder',
-      command: 'U  ou  J+K (100%)',
+      command: 'P (100%)',
       kind: 'ultra_barrage',
       startup: 12,
       active: 64,

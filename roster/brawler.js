@@ -111,7 +111,7 @@ export const brawler = {
     },
     special: {
       name: 'Voadora Meteoro',
-      command: '↓ → + Atk  ou  L',
+      command: 'L',
       kind: 'blink_kick',
       startup: 8,
       active: 18,

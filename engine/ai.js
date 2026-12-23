@@ -36,13 +36,12 @@ function emptyAIInput() {
     up: false,
     down: false,
     charge: false,
+    block: false,
     light: false,
-    medium: false,
     heavy: false,
     special: false,
     super: false,
     lightPressed: false,
-    mediumPressed: false,
     heavyPressed: false,
     specialPressed: false,
     superPressed: false,
@@ -102,33 +101,27 @@ export class FighterAI {
         }
       }
 
-      // Attack decisions
+      // Attack decisions (J Soco, K Chute, L Poder Simples, P Especial)
       if (!self.isAttacking && !this.holdBlock && !this.holdCharge) {
         if (self.superMeter >= 100 && dist < 560 && Math.random() < p.superChance) {
           out.super = true;
           out.superPressed = true;
         } else if (!opponent.grounded && dist < 135 && Math.random() < p.antiAirChance) {
           out.up = true;
-          out.medium = true;
-          out.mediumPressed = true;
+          out.heavy = true;
+          out.heavyPressed = true;
         } else if (dist < 105 && Math.random() < p.aggression) {
           const roll = Math.random();
-          if (roll < 0.44) {
+          if (roll < 0.56) {
             out.light = true;
             out.lightPressed = true;
-          } else if (roll < 0.78) {
-            out.medium = true;
-            out.mediumPressed = true;
           } else {
             out.heavy = true;
             out.heavyPressed = true;
           }
         } else if (dist < 155 && Math.random() < p.aggression * 0.72) {
           const roll = Math.random();
-          if (roll < 0.36) {
-            out.medium = true;
-            out.mediumPressed = true;
-          } else if (roll < 0.68) {
+          if (roll < 0.55) {
             out.heavy = true;
             out.heavyPressed = true;
           } else {
@@ -142,7 +135,7 @@ export class FighterAI {
           out.up = true;
         }
       } else if (self.isAttacking && self.moveHasHit) {
-        // Combo cancels on hit: light -> medium -> heavy -> special -> super
+        // Combo cancels on hit: light (J) -> heavy (K) -> special (L) -> super (P)
         if (self.superMeter >= 100 && Math.random() < p.superChance) {
           out.super = true;
           out.superPressed = true;
@@ -150,13 +143,15 @@ export class FighterAI {
           out.special = true;
           out.specialPressed = true;
         } else if (self.state === 'ATTACK_LIGHT' && Math.random() < p.aggression) {
-          out.medium = true;
-          out.mediumPressed = true;
-        } else if (Math.random() < p.aggression) {
           out.heavy = true;
           out.heavyPressed = true;
         }
       }
+    }
+
+    if (this.holdBlock) {
+      out.block = true;
+      return out;
     }
 
     if (this.holdCharge && self.superMeter < 100 && !incomingProj && dist > 180) {

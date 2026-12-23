@@ -112,7 +112,7 @@ export const punk = {
     },
     special: {
       name: 'Investida Brutal',
-      command: '↓ → + Atk  ou  L',
+      command: 'L',
       kind: 'dash_orb',
       startup: 9,
       active: 18,

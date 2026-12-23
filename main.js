@@ -195,8 +195,8 @@ function showScreen(name) {
     document.getElementById('p2-side-label').textContent = app.mode === 'ai' ? 'CPU' : '2P';
     document.getElementById('select-status').textContent =
       app.mode === 'ai'
-        ? 'Clique ou W/A/S/D + J para P1 (botão direito/Setas troca CPU) • Espaço carrega Energia!'
-        : 'P1: W/A/S/D • P2: Setas • Clique ou Enter para LUTAR!';
+        ? 'J Soco • K Chute • I Defesa • L Poder • P Especial • Espaço Carregar'
+        : 'P1: WASD + J/K/I/L/P • P2: Setas + Num1-5 • Clique/Enter: LUTAR!';
     renderRosterGrid();
     updateSelectInfo();
   }
@@ -321,8 +321,9 @@ function buildFighterCardHTML(def) {
     )
     .join('');
   const movesHtml =
-    `<div><strong>Especial:</strong> ${def.moves.special.name} <em>(L / ↓→+Atk)</em></div>` +
-    `<div><strong>SUPER:</strong> ${def.moves.super.name} <em>(P • 100%)</em></div>`;
+    `<div><strong>Poder Simples [L]:</strong> ${def.moves.special.name}</div>` +
+    `<div><strong>Especial [P • 100%]:</strong> ${def.moves.super.name}</div>` +
+    `<div class="moves-basic">J Soco • K Chute • I Defesa (segurar)</div>`;
   return { statsHtml, movesHtml };
 }
 

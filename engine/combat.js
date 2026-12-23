@@ -282,10 +282,11 @@ export class CombatSystem {
     const hitX = customHitX !== null ? customHitX : (attacker.x + defender.x) * 0.5;
     const hitY = customHitY !== null ? customHitY : defender.y - defender.def.attributes.height * 0.62;
 
-    // Check if defender is holding back (guarding)
-    const holdingBack = defenderInput && (defender.facing === 1 ? defenderInput.left : defenderInput.right);
+    // Check if defender is holding dedicated Defense (I) OR classic back-guard
+    const holdingBlockBtn = Boolean(defenderInput && defenderInput.block) || defender.isBlocking;
+    const holdingBack = Boolean(defenderInput && (defender.facing === 1 ? defenderInput.left : defenderInput.right));
     const canBlock =
-      holdingBack &&
+      (holdingBlockBtn || holdingBack) &&
       defender.grounded &&
       !defender.isAttacking &&
       defender.state !== STATE.CHARGE &&
@@ -294,13 +295,13 @@ export class CombatSystem {
       defender.state !== STATE.GETUP;
 
     if (canBlock) {
-      const chip = Math.max(0, move.chipDamage || 0);
+      const chip = Math.max(0, Math.round((move.chipDamage || 0) * 0.65));
       defender.hp = Math.max(1, defender.hp - chip);
-      defender.state = defenderInput.down ? STATE.BLOCK_CROUCH : STATE.BLOCK_STAND;
+      defender.state = defenderInput && defenderInput.down ? STATE.BLOCK_CROUCH : STATE.BLOCK_STAND;
       defender.stateFrame = 0;
-      defender.blockFlashFrames = 6;
+      defender.blockFlashFrames = 8;
       defender.stunFrames = move.blockstun || 10;
-      defender.vx = attacker.facing * Math.min(240, (move.knockbackX || 180) * 0.55);
+      defender.vx = attacker.facing * Math.min(180, (move.knockbackX || 160) * 0.45);
       attacker.addMeter((move.meterGain || 10) * 0.45, this.audio);
       defender.addMeter(6, this.audio);
       this.hitstopFrames = Math.max(this.hitstopFrames, Math.max(2, (move.hitstop || 4) - 1));

@@ -594,6 +594,7 @@ body {
 
 .atk-light { border-color: var(--cyan); }
 .atk-med { border-color: var(--gold); }
+.atk-def { border-color: #38bdf8; background: linear-gradient(180deg, #0c2c4a 0%, #091829 100%); }
 .atk-heavy { border-color: var(--orange); }
 .atk-spec { border-color: var(--crimson); }
 .atk-super {
@@ -868,6 +869,13 @@ body {
 
 .moves-list strong {
   color: var(--gold);
+}
+
+.moves-basic {
+  margin-top: 4px;
+  font-size: 9px;
+  color: #7dd3fc;
+  letter-spacing: 0.03em;
 }
 
 .roster-center {
