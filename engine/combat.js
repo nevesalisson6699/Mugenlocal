@@ -11,6 +11,52 @@ function rectsOverlap(a, b) {
   return a && b && a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
+function getBalancedDamage(attacker, move, isProjectile) {
+  const moveKey = attacker.currentMoveKey;
+  const isSuperMove =
+    moveKey === 'super' ||
+    attacker.state === STATE.ATTACK_SUPER ||
+    move.kind === 'super_beam' ||
+    move.kind === 'super_projectile' ||
+    move.kind === 'seismic_slam' ||
+    (move.kind === 'shockwave' && move.damage >= 200) ||
+    move.kind === 'doom_pillars' ||
+    move.kind === 'ultra_barrage' ||
+    move.kind === 'shadow_clones';
+
+  if (isSuperMove) {
+    const multiplier = {
+      super_beam: 0.74,
+      super_projectile: 0.6,
+      seismic_slam: 0.58,
+      doom_pillars: 0.9,
+      ultra_barrage: 0.74,
+      shadow_clones: 0.95,
+      shockwave: 0.6,
+      blink_kick: 0.6,
+    }[move.kind] || 0.72;
+    return Math.max(1, Math.round(move.damage * multiplier));
+  }
+
+  if (moveKey === 'light' || attacker.state === STATE.ATTACK_LIGHT) {
+    return Math.min(36, Math.max(26, Math.round(move.damage * 0.58)));
+  }
+  if (
+    moveKey === 'heavy' || moveKey === 'medium' || moveKey === 'air' ||
+    attacker.state === STATE.ATTACK_MEDIUM || attacker.state === STATE.ATTACK_HEAVY ||
+    attacker.state === STATE.ATTACK_AIR
+  ) {
+    return Math.min(68, Math.max(52, Math.round(move.damage * 0.52)));
+  }
+  if (moveKey === 'special' || attacker.state === STATE.ATTACK_SPECIAL || isProjectile) {
+    return Math.min(64, Math.max(46, Math.round(move.damage * 0.55)));
+  }
+
+  return Math.max(1, Math.round(move.damage * 0.62));
+}
+
+const COMBO_DAMAGE_SCALE = [1, 0.9, 0.78, 0.66, 0.55, 0.45];
+
 export class CombatSystem {
   constructor(audio, stage) {
     this.audio = audio;
@@ -317,6 +363,20 @@ export class CombatSystem {
 
     const hitX = customHitX !== null ? customHitX : (attacker.x + defender.x) * 0.5;
     const hitY = customHitY !== null ? customHitY : defender.y - defender.def.attributes.height * 0.62;
+    const comboScale = COMBO_DAMAGE_SCALE[Math.min(attacker.comboCount, COMBO_DAMAGE_SCALE.length - 1)];
+    const baseDamage = getBalancedDamage(attacker, move, isProjectile);
+    let dmg = Math.max(1, Math.round(baseDamage * comboScale));
+    const isSpecialAttack =
+      attacker.currentMoveKey === 'special' ||
+      attacker.currentMoveKey === 'super' ||
+      attacker.state === STATE.ATTACK_SPECIAL ||
+      attacker.state === STATE.ATTACK_SUPER ||
+      isProjectile;
+    const isCounter = Boolean(
+      defender.isAttacking &&
+      defender.currentMove &&
+      defender.stateFrame < defender.currentMove.startup
+    );
 
     // Check if defender is holding dedicated Defense (I) OR classic back-guard
     const holdingBlockBtn = Boolean(defenderInput && defenderInput.block) || defender.isBlocking;
@@ -331,34 +391,34 @@ export class CombatSystem {
       defender.state !== STATE.GETUP;
 
     if (canBlock) {
-      const chip = Math.max(0, Math.round((move.chipDamage || 0) * 0.65));
+      const chip = Math.max(1, Math.round(dmg * (isSpecialAttack ? 0.15 : 0.1)));
       defender.hp = Math.max(1, defender.hp - chip);
       defender.state = defenderInput && defenderInput.down ? STATE.BLOCK_CROUCH : STATE.BLOCK_STAND;
       defender.stateFrame = 0;
       defender.blockFlashFrames = 8;
       defender.stunFrames = move.blockstun || 10;
       defender.vx = attacker.facing * Math.min(180, (move.knockbackX || 160) * 0.45);
-      attacker.addMeter((move.meterGain || 10) * 0.45, this.audio);
-      defender.addMeter(6, this.audio);
+      attacker.addMeter((move.meterGain || 10) * 0.3, this.audio);
+      defender.addMeter(3, this.audio);
       this.hitstopFrames = Math.max(this.hitstopFrames, Math.max(2, (move.hitstop || 4) - 1));
       const guardDir = defender.x >= attacker.x ? 1 : -1;
       this._spawnDirectionalSparks(hitX, hitY, guardDir, '#38bdf8', 12);
-      this.callouts.push({ x: hitX, y: hitY - 26, text: 'DEFESA', color: '#38bdf8', life: 0.55 });
+      this.callouts.push({ x: hitX, y: hitY - 26, text: 'BLOQUEADO', color: '#38bdf8', life: 0.55 });
       if (this.audio) this.audio.playSfx('block');
       return true;
     }
-
-    // Combo damage scaling
-    const scaling = Math.max(0.42, 1 - attacker.comboCount * 0.08);
-    let dmg = Math.max(1, Math.round(move.damage * scaling));
 
     // Hulk heavy super-armor!
     if (!isProjectile && defender.hasSuperArmor) {
       dmg = Math.max(1, Math.round(dmg * 0.5));
       defender.hp = Math.max(0, defender.hp - dmg);
       attacker.totalDamageDealt += dmg;
+      attacker.comboCount += 1;
+      attacker.comboDamage += dmg;
+      attacker.comboTimer = 1.35;
+      attacker.maxCombo = Math.max(attacker.maxCombo, attacker.comboCount);
       defender.armorFlash = 1.0;
-      defender.addMeter(10, this.audio);
+      defender.addMeter(5, this.audio);
       this.hitstopFrames = Math.max(this.hitstopFrames, 3);
       this.shakeAmount = Math.max(this.shakeAmount, 6);
       this._spawnSparks(hitX, hitY, '#86efac', 12);
@@ -368,10 +428,12 @@ export class CombatSystem {
     }
 
     const isSuperMove =
+      attacker.currentMoveKey === 'super' ||
       attacker.state === STATE.ATTACK_SUPER ||
       move.kind === 'super_beam' ||
       move.kind === 'super_projectile' ||
       move.kind === 'seismic_slam' ||
+      (move.kind === 'shockwave' && move.damage >= 200) ||
       move.kind === 'doom_pillars' ||
       move.kind === 'ultra_barrage' ||
       move.kind === 'shadow_clones';
@@ -400,14 +462,17 @@ export class CombatSystem {
     }
     attacker.totalDamageDealt += dmg;
     attacker.comboCount += 1;
+    attacker.comboDamage += dmg;
     attacker.comboTimer = 1.35;
     if (attacker.comboCount > attacker.maxCombo) attacker.maxCombo = attacker.comboCount;
+    const comboBreak = attacker.comboCount >= 6 && !attacker.comboBreakTriggered;
+    if (comboBreak) attacker.comboBreakTriggered = true;
 
-    attacker.addMeter(move.meterGain || 0, this.audio);
+    attacker.addMeter((move.meterGain || 0) * 0.72, this.audio);
     defender.addMeter(Math.round(dmg * 0.14), this.audio);
 
     const knockDir = defender.x >= attacker.x ? 1 : -1;
-    defender.vx = knockDir * (move.knockbackX || 200);
+    defender.vx = knockDir * (comboBreak ? Math.max(520, move.knockbackX || 0) : (move.knockbackX || 200));
     if ((move.knockbackY || 0) < -120) {
       defender.vy = move.knockbackY;
       defender.y = Math.min(defender.y, FLOOR_Y - 2);
@@ -417,12 +482,17 @@ export class CombatSystem {
     defender.currentMoveKey = null;
     defender.stateFrame = 0;
 
-    if (move.damage >= 85 || move.knockbackX >= 300 || defender.hp <= 0) {
+    if (dmg >= 100 || move.knockbackX >= 520 || comboBreak || defender.hp <= 0) {
       // Parabolic knockdown arc with tumbling rotation & single floor bounce
       defender.state = STATE.KNOCKDOWN;
       defender.knockBounced = false;
-      defender.vy = Math.min(move.knockbackY || -240, -290);
+      defender.vy = Math.min(comboBreak ? Math.min(move.knockbackY || -300, -340) : (move.knockbackY || -240), -290);
       defender.y = Math.min(defender.y, FLOOR_Y - 2);
+      if (comboBreak) {
+        defender.invulnFrames = Math.max(defender.invulnFrames, 20);
+        defender.x = Math.max(LEFT_WALL, Math.min(RIGHT_WALL, defender.x + knockDir * 42));
+        attacker.x = Math.max(LEFT_WALL, Math.min(RIGHT_WALL, attacker.x - knockDir * 20));
+      }
       if (this.stage) this.stage.addImpactMark(defender.x, 0.9);
     } else {
       defender.state = STATE.HITSTUN;
@@ -448,6 +518,10 @@ export class CombatSystem {
       isSuperMove ? '#fef08a' : (isHeavyKick || isSpecialMove ? '#fbbf24' : '#fb923c'),
       isSuperMove ? 22 : (isHeavyKick || isSpecialMove ? 16 : 11)
     );
+
+    if (isCounter) {
+      this.callouts.push({ x: hitX, y: hitY - 42, text: 'COUNTER!', color: '#fb923c', life: 0.65 });
+    }
 
     if (this.audio) this.audio.playSfx(isHeavyKick || isSpecialMove || isSuperMove ? 'hitHeavy' : 'hitLight');
     return true;

@@ -10,6 +10,15 @@ const BLOCKED_KEYS = new Set([
   'Space',
 ]);
 
+const PRESS_BUFFER_MS = 100;
+const BUFFERED_PRESSES = [
+  ['light', 'lightPressed'],
+  ['heavy', 'heavyPressed'],
+  ['special', 'specialPressed'],
+  ['super', 'superPressed'],
+  ['jump', 'upPressed'],
+];
+
 function emptyPlayerState() {
   return {
     left: false,
@@ -38,6 +47,11 @@ function emptyPlayerState() {
     confirmPressed: false,
     backPressed: false,
     pausePressed: false,
+    lightPressId: 0,
+    heavyPressId: 0,
+    specialPressId: 0,
+    superPressId: 0,
+    jumpPressId: 0,
   };
 }
 
@@ -52,6 +66,8 @@ export class InputManager {
     ];
     this.onDebugToggle = null;
     this.onUserGesture = null;
+    this.pressBuffer = { p1: {}, p2: {} };
+    this.nextPressId = 0;
 
     this._handleKeyDown = (e) => {
       if (this.onUserGesture) this.onUserGesture();
@@ -192,9 +208,32 @@ export class InputManager {
   _mergeGamepad(state, gp) {
     if (!gp) return state;
     for (const k of Object.keys(state)) {
-      state[k] = Boolean(state[k] || gp[k]);
+      state[k] = typeof state[k] === 'number'
+        ? Math.max(state[k], Number(gp[k]) || 0)
+        : Boolean(state[k] || gp[k]);
     }
     return state;
+  }
+
+  _latchBufferedPresses(state, player, now) {
+    const buffer = this.pressBuffer[player];
+    for (const [action, pressedKey] of BUFFERED_PRESSES) {
+      if (state[pressedKey]) {
+        buffer[action] = {
+          id: ++this.nextPressId,
+          expiresAt: now + PRESS_BUFFER_MS,
+        };
+      }
+
+      const press = buffer[action];
+      if (press && press.expiresAt > now) {
+        state[pressedKey] = true;
+        state[`${action}PressId`] = press.id;
+      } else {
+        delete buffer[action];
+        state[`${action}PressId`] = 0;
+      }
+    }
   }
 
   captureStep() {
@@ -258,6 +297,9 @@ export class InputManager {
 
     this._mergeGamepad(p1, this._readGamepad(0));
     this._mergeGamepad(p2, this._readGamepad(1));
+    const now = performance.now();
+    this._latchBufferedPresses(p1, 'p1', now);
+    this._latchBufferedPresses(p2, 'p2', now);
 
     const skipPressed =
       this._pressedKey(['Space', 'Enter', 'Escape']) ||

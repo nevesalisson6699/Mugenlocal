@@ -466,10 +466,10 @@ export class BattleEngine {
 
     // Crisp pixel combo popups
     if (this.f1.comboCount >= 2) {
-      this._drawComboPopup(ctx, 56, 80, this.f1.comboCount, this.f1.def.accentColor);
+      this._drawComboPopup(ctx, 56, 80, this.f1.comboCount, this.f1.comboDamage, this.f1.def.accentColor);
     }
     if (this.f2.comboCount >= 2) {
-      this._drawComboPopup(ctx, w - 56, 80, this.f2.comboCount, this.f2.def.accentColor);
+      this._drawComboPopup(ctx, w - 56, 80, this.f2.comboCount, this.f2.comboDamage, this.f2.def.accentColor);
     }
 
     // Center Round / KO Banner (hard pixel shadow)
@@ -620,7 +620,7 @@ export class BattleEngine {
     ctx.globalAlpha = 1;
   }
 
-  _drawComboPopup(ctx, x, y, count, color) {
+  _drawComboPopup(ctx, x, y, count, damage, color) {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.font = 'bold 20px monospace';
@@ -630,9 +630,13 @@ export class BattleEngine {
     ctx.fillText(`${count}`, x, y);
     ctx.font = 'bold 8px monospace';
     ctx.fillStyle = '#050810';
-    ctx.fillText('HITS!', x + 1, y + 11);
+    ctx.fillText(`${count} HITS`, x + 1, y + 11);
     ctx.fillStyle = '#f8fafc';
-    ctx.fillText('HITS!', x, y + 10);
+    ctx.fillText(`${count} HITS`, x, y + 10);
+    ctx.fillStyle = '#050810';
+    ctx.fillText(`DANO ${damage}`, x + 1, y + 21);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText(`DANO ${damage}`, x, y + 20);
     ctx.restore();
   }
 
