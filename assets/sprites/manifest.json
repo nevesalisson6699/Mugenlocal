@@ -26,10 +26,10 @@
       "meta": "hulk/meta.json"
     },
     "superman": {
-      "idle": true,
-      "portrait": true,
-      "sheet": true,
-      "meta": true
+      "idle": "superman/idle.png",
+      "portrait": "superman/portrait.png",
+      "sheet": "superman/sheet.png",
+      "meta": "superman/meta.json"
     },
     "kratos": {
       "idle": "kratos/idle.png",
@@ -44,10 +44,10 @@
       "meta": "sonic/meta.json"
     },
     "mario": {
-      "idle": true,
-      "portrait": true,
-      "sheet": true,
-      "meta": true
+      "idle": "mario/idle.png",
+      "portrait": "mario/portrait.png",
+      "sheet": "mario/sheet.png",
+      "meta": "mario/meta.json"
     },
     "vegeta": {
       "idle": "vegeta/idle.png",

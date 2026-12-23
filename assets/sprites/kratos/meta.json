@@ -1,12 +1,16 @@
 {
-  "frameW": 134,
-  "frameH": 93,
+  "frameW": 79,
+  "frameH": 89,
   "cols": 6,
   "rows": 5,
-  "frames": 30,
-  "anchorX": 67,
-  "anchorY": 91,
-  "scale": 1.89,
+  "grid": [
+    6,
+    5
+  ],
+  "frames": 27,
+  "anchorX": 39,
+  "anchorY": 87,
+  "scale": 1.98,
   "animations": {
     "idle": {
       "frames": [
@@ -38,7 +42,8 @@
     },
     "dash": {
       "frames": [
-        4
+        4,
+        5
       ],
       "fps": 12,
       "loop": false
@@ -63,19 +68,20 @@
       "frames": [
         8
       ],
-      "fps": 6,
+      "fps": 5,
       "loop": true
     },
     "block": {
       "frames": [
         9
       ],
-      "fps": 6,
+      "fps": 5,
       "loop": true
     },
     "charge": {
       "frames": [
-        0
+        0,
+        1
       ],
       "fps": 8,
       "loop": true
@@ -118,31 +124,26 @@
     },
     "super": {
       "frames": [
-        21,
         22,
-        23
+        23,
+        24
       ],
       "fps": 9,
       "loop": false
     },
     "hit": {
       "frames": [
-        27
+        24
       ],
       "fps": 10,
       "loop": false
     },
     "ko": {
       "frames": [
-        28,
-        29
+        26
       ],
       "fps": 5,
       "loop": false
     }
-  },
-  "grid": [
-    6,
-    5
-  ]
+  }
 }
