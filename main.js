@@ -1,5 +1,5 @@
 /**
- * MUGEN: BATTLEWORLD — Orquestrador Principal (v0.6.0-beta)
+ * MUGEN: BATTLEWORLD — Orquestrador Principal (v0.6.3-beta)
  */
 
 import { ROSTER, COMING_SOON_SLOTS, ROSTER_MAP } from './roster/index.js';
@@ -40,8 +40,22 @@ const audio = new AudioEngine();
 const cutscene = new CutsceneEngine(audio);
 const battle = new BattleEngine(audio);
 const netplay = new NetplayClient();
-const deadpoolEasterEgg = new DeadpoolEasterEgg();
+const deadpoolEasterEgg = new DeadpoolEasterEgg(audio);
 deadpoolEasterEgg.load();
+const audioMuteButton = document.getElementById('btn-audio-mute');
+
+function syncAudioMuteButton() {
+  if (!audioMuteButton) return;
+  const muted = audio.settings.muted;
+  audioMuteButton.textContent = muted ? '🔇' : '🔊';
+  audioMuteButton.title = muted ? 'Ativar som' : 'Silenciar som';
+  audioMuteButton.setAttribute('aria-label', audioMuteButton.title);
+  audioMuteButton.setAttribute('aria-pressed', String(muted));
+  const option = document.getElementById('opt-audio-muted');
+  if (option) option.checked = muted;
+}
+
+syncAudioMuteButton();
 
 const app = {
   screen: 'BOOT', // BOOT | CUTSCENE | MENU | MODE | TUTORIAL | ONLINE | SELECT | BATTLE | VICTORY
@@ -217,6 +231,7 @@ function syncOptionsUI() {
   document.getElementById('opt-vol-sfx-val').textContent = `${sv}%`;
   document.getElementById('opt-vol-music').value = String(muv);
   document.getElementById('opt-vol-music-val').textContent = `${muv}%`;
+  document.getElementById('opt-audio-muted').checked = audio.settings.muted;
   document.getElementById('opt-show-fps').checked = battle.showFps;
   document.getElementById('opt-debug-hitboxes').checked = battle.debugHitboxes;
 
@@ -551,6 +566,12 @@ document.getElementById('btn-random-pick')?.addEventListener('click', () => {
 
 // Options controls
 document.getElementById('btn-options-close').addEventListener('click', () => closeModal());
+audioMuteButton?.addEventListener('click', () => {
+  audio.unlock();
+  const muted = audio.toggleMute();
+  syncAudioMuteButton();
+  if (!muted) audio.playSfx('menuMove');
+});
 const bindVol = (id, channel) => {
   const el = document.getElementById(id);
   const valEl = document.getElementById(`${id}-val`);
@@ -563,6 +584,11 @@ const bindVol = (id, channel) => {
 bindVol('opt-vol-master', 'master');
 bindVol('opt-vol-sfx', 'sfx');
 bindVol('opt-vol-music', 'music');
+document.getElementById('opt-audio-muted').addEventListener('change', (e) => {
+  audio.setMuted(e.target.checked);
+  syncAudioMuteButton();
+  if (!e.target.checked) audio.playSfx('menuMove');
+});
 
 document.querySelectorAll('[data-diff]').forEach((btn) => {
   btn.addEventListener('click', () => {

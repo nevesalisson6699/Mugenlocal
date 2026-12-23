@@ -56,7 +56,7 @@ export class BattleEngine {
       this.superFlashOwner = fighter;
       this.superFlashMove = move.name.toUpperCase();
       this.stage.triggerDoomReaction('super');
-      if (this.audio) this.audio.playSfx('superCall');
+      if (this.audio && move.kind === 'super_beam') this.audio.playSfx('superBeamCharge');
     };
     this.combat.onSpecialActivate = () => {
       this.specialZoomTimer = 0.28;
@@ -182,10 +182,10 @@ export class BattleEngine {
       this.combat.resolvePushboxes(this.f1, this.f2);
       this.combat.update(dt, this.f1, this.f2, p1Input, effectiveP2);
 
-      // Dynamic battle music intensity (Final Round or either fighter below 30% HP)
+      // Dynamic battle music intensity (Final Round or either fighter below 25% HP)
       if (this.audio) {
         const lowHp =
-          this.f1.hp / this.f1.maxHp < 0.3 || this.f2.hp / this.f2.maxHp < 0.3;
+          this.f1.hp / this.f1.maxHp < 0.25 || this.f2.hp / this.f2.maxHp < 0.25;
         this.audio.setBattleIntensity(this.roundNumber >= 3 || lowHp);
       }
 

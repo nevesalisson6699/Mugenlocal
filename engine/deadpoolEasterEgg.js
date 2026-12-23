@@ -100,13 +100,15 @@ function rivalryLine(a, b) {
 }
 
 export class DeadpoolEasterEgg {
-  constructor() {
+  constructor(audio = null) {
+    this.audio = audio;
     this.lastQuote = '';
     this.hostUrl = '';
     this.portraitUrl = '';
     this.image = null;
     this.bubble = null;
     this.panel = null;
+    this.typeTimer = null;
     this._createPanel();
   }
 
@@ -183,13 +185,33 @@ export class DeadpoolEasterEgg {
     const distinct = [...new Set(options)].filter((line) => line !== this.lastQuote);
     const quote = distinct[Math.floor(Math.random() * distinct.length)] || DRAW_LINES[0];
     this.lastQuote = quote;
-    this.bubble.textContent = quote;
+    if (this.typeTimer) clearInterval(this.typeTimer);
+    this.bubble.textContent = '';
     this.panel.classList.remove('is-visible');
     void this.panel.offsetWidth;
     this.panel.classList.add('is-visible');
+    if (this.audio) this.audio.playSfx('deadpoolSlide');
+
+    let visibleLength = 0;
+    this.typeTimer = setInterval(() => {
+      visibleLength = Math.min(quote.length, visibleLength + 1);
+      this.bubble.textContent = quote.slice(0, visibleLength);
+      if (visibleLength % 3 === 0 && quote[visibleLength - 1] !== ' ' && this.audio) {
+        this.audio.playSfx('deadpoolBlip');
+      }
+      if (visibleLength >= quote.length) {
+        clearInterval(this.typeTimer);
+        this.typeTimer = null;
+        if (this.audio) this.audio.playSfx('deadpoolCelebration');
+      }
+    }, 22);
   }
 
   hide() {
+    if (this.typeTimer) {
+      clearInterval(this.typeTimer);
+      this.typeTimer = null;
+    }
     if (this.panel) this.panel.classList.remove('is-visible');
   }
 }

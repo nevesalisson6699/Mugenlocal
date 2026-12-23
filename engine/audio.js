@@ -27,6 +27,7 @@ export class AudioEngine {
       master: 0.75,
       sfx: 0.85,
       music: 0.45,
+      muted: false,
     };
     this._loadSettings();
 
@@ -40,6 +41,17 @@ export class AudioEngine {
     this.externalFailed = new Set();
   }
 
+  setMuted(muted) {
+    this.settings.muted = Boolean(muted);
+    this._applyVolumes();
+    this.saveSettings();
+  }
+
+  toggleMute() {
+    this.setMuted(!this.settings.muted);
+    return this.settings.muted;
+  }
+
   _loadSettings() {
     try {
       const raw = localStorage.getItem(SETTINGS_KEY);
@@ -48,6 +60,7 @@ export class AudioEngine {
         if (typeof parsed.master === 'number') this.settings.master = parsed.master;
         if (typeof parsed.sfx === 'number') this.settings.sfx = parsed.sfx;
         if (typeof parsed.music === 'number') this.settings.music = parsed.music;
+        if (typeof parsed.muted === 'boolean') this.settings.muted = parsed.muted;
       }
     } catch {
       // Ignore storage errors
@@ -105,11 +118,13 @@ export class AudioEngine {
   _applyVolumes() {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    this.masterGain.gain.setTargetAtTime(this.settings.master, now, 0.02);
+    this.masterGain.gain.setTargetAtTime(this.settings.muted ? 0 : this.settings.master, now, 0.02);
     this.sfxGain.gain.setTargetAtTime(this.settings.sfx, now, 0.02);
     this.musicGain.gain.setTargetAtTime(this.settings.music * 0.48, now, 0.04);
     if (this.externalAudio) {
-      this.externalAudio.volume = Math.max(0, Math.min(1, this.settings.master * this.settings.music));
+      this.externalAudio.volume = this.settings.muted
+        ? 0
+        : Math.max(0, Math.min(1, this.settings.master * this.settings.music));
     }
   }
 
@@ -453,10 +468,11 @@ export class AudioEngine {
 
   playSfx(name) {
     if (!this.ctx || this.ctx.state !== 'running') return;
+    const repeatPitch = 0.92 + Math.random() * 0.16;
     switch (name) {
       // Menu tactile clicks
       case 'menuMove':
-        this._tone(620, 0.048, 'triangle', 0.11, this.sfxGain, 760);
+        this._tone(620 * repeatPitch, 0.048, 'triangle', 0.11, this.sfxGain, 760 * repeatPitch);
         break;
       case 'menuConfirm':
         this._tone(520, 0.07, 'square', 0.09, this.sfxGain, 880, 2200);
@@ -515,42 +531,70 @@ export class AudioEngine {
       // Combat hits & defense
       case 'hitLight':
         this._noise(0.065, 2400, 'bandpass', 0.3, this.sfxGain);
-        this._tone(220, 0.075, 'triangle', 0.28, this.sfxGain, 68);
+        this._tone(220 * repeatPitch, 0.075, 'triangle', 0.28, this.sfxGain, 68 * repeatPitch);
         break;
       case 'hitHeavy':
         this._noise(0.14, 1600, 'lowpass', 0.38, this.sfxGain);
         this._noise(0.06, 3600, 'highpass', 0.2, this.sfxGain);
-        this._tone(165, 0.19, 'sawtooth', 0.32, this.sfxGain, 38, 600);
-        this._tone(110, 0.22, 'sine', 0.36, this.sfxGain, 34);
+        this._tone(165 * repeatPitch, 0.19, 'sawtooth', 0.32, this.sfxGain, 38 * repeatPitch, 600);
+        this._tone(110 * repeatPitch, 0.22, 'sine', 0.36, this.sfxGain, 34 * repeatPitch);
         break;
       case 'block':
-        this._tone(840, 0.11, 'square', 0.13, this.sfxGain, 410, 2200);
-        this._tone(1260, 0.09, 'triangle', 0.12, this.sfxGain, 620);
+      case 'blockLight':
+        this._tone(840 * repeatPitch, 0.11, 'square', 0.13, this.sfxGain, 410 * repeatPitch, 2200);
+        this._tone(1260 * repeatPitch, 0.09, 'triangle', 0.12, this.sfxGain, 620 * repeatPitch);
         this._noise(0.07, 4200, 'highpass', 0.16, this.sfxGain);
         break;
+      case 'blockHeavy':
+        this._tone(520 * repeatPitch, 0.18, 'triangle', 0.2, this.sfxGain, 170 * repeatPitch, 1700);
+        this._tone(1040 * repeatPitch, 0.13, 'sine', 0.16, this.sfxGain, 460 * repeatPitch);
+        this._noise(0.11, 2800, 'highpass', 0.2, this.sfxGain);
+        break;
       case 'whiff':
+      case 'whiffLight':
         this._noise(0.09, 1100, 'bandpass', 0.11, this.sfxGain, 0, 2.2);
+        this._tone(560 * repeatPitch, 0.11, 'triangle', 0.055, this.sfxGain, 190 * repeatPitch, 1800);
+        break;
+      case 'whiffHeavy':
+        this._noise(0.14, 1500, 'bandpass', 0.15, this.sfxGain, 0, 1.8);
+        this._tone(300 * repeatPitch, 0.15, 'sawtooth', 0.08, this.sfxGain, 90 * repeatPitch, 1000);
+        break;
+      case 'swingLight':
+        this._noise(0.07, 2600, 'highpass', 0.075, this.sfxGain, 0, 1.5);
+        this._tone(720 * repeatPitch, 0.06, 'triangle', 0.07, this.sfxGain, 360 * repeatPitch);
+        break;
+      case 'swingHeavy':
+        this._noise(0.12, 1800, 'bandpass', 0.12, this.sfxGain, 0, 1.4);
+        this._tone(380 * repeatPitch, 0.12, 'sawtooth', 0.1, this.sfxGain, 130 * repeatPitch, 1100);
+        break;
+      case 'counter':
+        this._tone(1480 * repeatPitch, 0.12, 'sine', 0.2, this.sfxGain, 920 * repeatPitch, 3200);
+        this._tone(92, 0.2, 'sine', 0.25, this.sfxGain, 38);
+        this._noise(0.055, 4200, 'highpass', 0.11, this.sfxGain);
+        break;
+      case 'error':
+        this._tone(310, 0.12, 'triangle', 0.09, this.sfxGain, 180, 900);
         break;
 
       // Movement
       case 'step':
         this._noise(0.04, 420, 'lowpass', 0.06, this.sfxGain);
-        this._tone(88, 0.045, 'sine', 0.06, this.sfxGain, 48);
+        this._tone(88 * repeatPitch, 0.045, 'sine', 0.06, this.sfxGain, 48 * repeatPitch);
         break;
       case 'jump':
-        this._tone(180, 0.13, 'sine', 0.13, this.sfxGain, 440);
+        this._tone(180 * repeatPitch, 0.13, 'sine', 0.13, this.sfxGain, 440 * repeatPitch);
         this._noise(0.06, 1200, 'bandpass', 0.06, this.sfxGain);
         break;
       case 'dash':
         this._noise(0.11, 2200, 'bandpass', 0.16, this.sfxGain, 0, 1.8);
-        this._tone(150, 0.09, 'triangle', 0.11, this.sfxGain, 68);
+        this._tone(150 * repeatPitch, 0.09, 'triangle', 0.11, this.sfxGain, 68 * repeatPitch);
         break;
       case 'land':
-        this._tone(96, 0.08, 'sine', 0.17, this.sfxGain, 42);
+        this._tone(96 * repeatPitch, 0.08, 'sine', 0.17, this.sfxGain, 42 * repeatPitch);
         this._noise(0.07, 520, 'lowpass', 0.12, this.sfxGain);
         break;
       case 'landHeavy':
-        this._tone(82, 0.18, 'sine', 0.28, this.sfxGain, 28);
+        this._tone(82 * repeatPitch, 0.18, 'sine', 0.28, this.sfxGain, 28 * repeatPitch);
         this._noise(0.16, 420, 'lowpass', 0.22, this.sfxGain);
         break;
 
@@ -575,6 +619,80 @@ export class AudioEngine {
         this._noise(0.46, 2600, 'bandpass', 0.28, this.sfxGain);
         this._tone(520, 0.42, 'sawtooth', 0.18, this.sfxGain, 160, 1800);
         this._tone(130, 0.45, 'sine', 0.25, this.sfxGain, 64);
+        break;
+      case 'kiShot':
+        this._tone(980 * repeatPitch, 0.2, 'sawtooth', 0.16, this.sfxGain, 2800 * repeatPitch, 3600);
+        this._tone(520 * repeatPitch, 0.27, 'sine', 0.13, this.sfxGain, 180 * repeatPitch);
+        this._noise(0.18, 3200, 'bandpass', 0.12, this.sfxGain, 0, 1.8);
+        break;
+      case 'batarang':
+        this._tone(1320 * repeatPitch, 0.24, 'triangle', 0.15, this.sfxGain, 680 * repeatPitch, 3800);
+        this._tone(1760 * repeatPitch, 0.2, 'sine', 0.08, this.sfxGain, 980 * repeatPitch, 4200, 0.035);
+        this._noise(0.17, 4600, 'bandpass', 0.1, this.sfxGain, 0, 2.8);
+        break;
+      case 'batarangImpact':
+        this._tone(1560 * repeatPitch, 0.11, 'square', 0.13, this.sfxGain, 520 * repeatPitch, 2600);
+        this._noise(0.08, 3100, 'highpass', 0.16, this.sfxGain);
+        break;
+      case 'superBeamCharge':
+        this._tone(115, 0.48, 'sawtooth', 0.2, this.sfxGain, 760, 1500);
+        this._tone(230, 0.42, 'triangle', 0.12, this.sfxGain, 1180, 2600, 0.04);
+        this._noise(0.38, 1900, 'bandpass', 0.1, this.sfxGain, 0.06, 1.8);
+        break;
+      case 'superBeamRoar': {
+        const t0 = this.ctx.currentTime;
+        const oscillator = this.ctx.createOscillator();
+        const modulator = this.ctx.createOscillator();
+        const modGain = this.ctx.createGain();
+        const filter = this.ctx.createBiquadFilter();
+        const envelope = this.ctx.createGain();
+        oscillator.type = 'sawtooth';
+        oscillator.frequency.setValueAtTime(120, t0);
+        modulator.type = 'sine';
+        modulator.frequency.setValueAtTime(7, t0);
+        modGain.gain.setValueAtTime(24, t0);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1100, t0);
+        envelope.gain.setValueAtTime(0.0001, t0);
+        envelope.gain.linearRampToValueAtTime(0.24, t0 + 0.06);
+        envelope.gain.setValueAtTime(0.2, t0 + 0.62);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.92);
+        modulator.connect(modGain);
+        modGain.connect(oscillator.frequency);
+        oscillator.connect(filter);
+        filter.connect(envelope);
+        envelope.connect(this.sfxGain);
+        oscillator.start(t0);
+        modulator.start(t0);
+        oscillator.stop(t0 + 0.95);
+        modulator.stop(t0 + 0.95);
+        break;
+      }
+      case 'superBeamImpact':
+        this._tone(190, 0.36, 'sine', 0.34, this.sfxGain, 34);
+        this._tone(860, 0.24, 'sawtooth', 0.18, this.sfxGain, 220, 2400);
+        this._noise(0.3, 1100, 'lowpass', 0.26, this.sfxGain);
+        break;
+      case 'supernovaLaunch':
+        this._tone(64, 0.62, 'sine', 0.32, this.sfxGain, 28);
+        this._tone(220, 0.38, 'sawtooth', 0.16, this.sfxGain, 940, 1700);
+        this._noise(0.38, 900, 'bandpass', 0.17, this.sfxGain, 0.05, 1.2);
+        break;
+      case 'supernovaImpact':
+        this._tone(96, 0.68, 'sine', 0.4, this.sfxGain, 24);
+        this._tone(330, 0.42, 'triangle', 0.24, this.sfxGain, 72, 900);
+        this._noise(0.55, 820, 'lowpass', 0.32, this.sfxGain);
+        this._noise(0.22, 3800, 'bandpass', 0.13, this.sfxGain, 0.07, 1.8);
+        break;
+      case 'shockwaveLaunch':
+        this._tone(138, 0.42, 'sawtooth', 0.3, this.sfxGain, 30, 620);
+        this._tone(72, 0.5, 'sine', 0.32, this.sfxGain, 24);
+        this._noise(0.38, 620, 'lowpass', 0.24, this.sfxGain);
+        break;
+      case 'shockwaveImpact':
+        this._tone(90, 0.32, 'sine', 0.3, this.sfxGain, 28);
+        this._noise(0.28, 540, 'lowpass', 0.24, this.sfxGain);
+        this._noise(0.15, 1700, 'bandpass', 0.1, this.sfxGain, 0.04, 1.5);
         break;
       case 'rasengan':
         this._tone(680, 0.28, 'sawtooth', 0.12, this.sfxGain, 1480, 2800);
@@ -654,6 +772,19 @@ export class AudioEngine {
         break;
       case 'typeBlip':
         this._tone(640 + Math.random() * 80, 0.026, 'triangle', 0.045, this.sfxGain, 720, 1800, 0, true);
+        break;
+      case 'deadpoolSlide':
+        this._tone(480, 0.22, 'sawtooth', 0.14, this.sfxGain, 180, 1500);
+        this._tone(260, 0.26, 'sine', 0.24, this.sfxGain, 72, null, 0.12);
+        this._noise(0.16, 1300, 'bandpass', 0.1, this.sfxGain, 0, 1.6);
+        break;
+      case 'deadpoolBlip':
+        this._tone(820 + Math.random() * 420, 0.035, 'square', 0.055, this.sfxGain, 520, 2600);
+        break;
+      case 'deadpoolCelebration':
+        this._tone(523.25, 0.16, 'triangle', 0.11, this.sfxGain, null, 2200);
+        this._tone(659.25, 0.2, 'triangle', 0.12, this.sfxGain, null, 2400, 0.06);
+        this._tone(783.99, 0.34, 'sine', 0.13, this.sfxGain, 1046.5, 2800, 0.13);
         break;
       default:
         break;

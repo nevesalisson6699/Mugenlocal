@@ -404,7 +404,7 @@ export class CombatSystem {
       const guardDir = defender.x >= attacker.x ? 1 : -1;
       this._spawnDirectionalSparks(hitX, hitY, guardDir, '#38bdf8', 12);
       this.callouts.push({ x: hitX, y: hitY - 26, text: 'BLOQUEADO', color: '#38bdf8', life: 0.55 });
-      if (this.audio) this.audio.playSfx('block');
+      if (this.audio) this.audio.playSfx(isSpecialAttack || move.damage >= 80 ? 'blockHeavy' : 'blockLight');
       return true;
     }
 
@@ -423,7 +423,7 @@ export class CombatSystem {
       this.shakeAmount = Math.max(this.shakeAmount, 6);
       this._spawnSparks(hitX, hitY, '#86efac', 12);
       this.callouts.push({ x: hitX, y: hitY - 34, text: 'ARMOR!', color: '#4ade80', life: 0.65 });
-      if (this.audio) this.audio.playSfx('hitLight');
+      if (this.audio) this.audio.playSfx('hitHeavy');
       return true;
     }
 
@@ -523,7 +523,21 @@ export class CombatSystem {
       this.callouts.push({ x: hitX, y: hitY - 42, text: 'COUNTER!', color: '#fb923c', life: 0.65 });
     }
 
-    if (this.audio) this.audio.playSfx(isHeavyKick || isSpecialMove || isSuperMove ? 'hitHeavy' : 'hitLight');
+    if (this.audio) {
+      if (move.kind === 'super_projectile') {
+        this.audio.playSfx('supernovaImpact');
+      } else if (move.kind === 'super_beam' && !attacker.superBeamImpactPlayed) {
+        attacker.superBeamImpactPlayed = true;
+        this.audio.playSfx('superBeamImpact');
+      } else if (move.kind === 'shockwave') {
+        this.audio.playSfx('shockwaveImpact');
+      } else if (move.projectile && move.projectile.shape === 'batarang') {
+        this.audio.playSfx('batarangImpact');
+      } else {
+        this.audio.playSfx(isHeavyKick || isSpecialMove || isSuperMove ? 'hitHeavy' : 'hitLight');
+      }
+      if (isCounter) this.audio.playSfx('counter');
+    }
     return true;
   }
 

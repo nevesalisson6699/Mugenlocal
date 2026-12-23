@@ -60,12 +60,14 @@ export class Fighter {
     this.moveHitCount = 0;
     this.moveLastHitFrame = -99;
     this.seismicSlamTriggered = false;
+    this.superBeamImpactPlayed = false;
 
     this.stunFrames = 0;
     this.invulnFrames = 0;
     this.hitFlashFrames = 0;
     this.armorFlash = 0;
     this.superAuraTimer = 0;
+    this.superErrorCooldown = 0;
     this.comboCount = 0;
     this.comboTimer = 0;
     this.comboDamage = 0;
@@ -114,11 +116,13 @@ export class Fighter {
     this.moveHitCount = 0;
     this.moveLastHitFrame = -99;
     this.seismicSlamTriggered = false;
+    this.superBeamImpactPlayed = false;
     this.stunFrames = 0;
     this.invulnFrames = 0;
     this.hitFlashFrames = 0;
     this.armorFlash = 0;
     this.superAuraTimer = 0;
+    this.superErrorCooldown = 0;
     this.comboCount = 0;
     this.comboTimer = 0;
     this.comboDamage = 0;
@@ -330,6 +334,7 @@ export class Fighter {
     this.moveHitCount = 0;
     this.moveLastHitFrame = -99;
     this.seismicSlamTriggered = false;
+    this.superBeamImpactPlayed = false;
     this.chargeTimer = 0;
     this.isManualBlock = false;
     if (this.inputBuffer[moveKey] !== undefined) this.inputBuffer[moveKey] = 0;
@@ -379,7 +384,7 @@ export class Fighter {
         stage.spawnDust(this.x + 18, FLOOR_Y, 1, 7, `${this.def.auraColor}aa`);
       }
     } else if (audio) {
-      audio.playSfx('whiff');
+      audio.playSfx(moveKey === 'light' ? 'swingLight' : 'swingHeavy');
     }
     return true;
   }
@@ -437,6 +442,10 @@ export class Fighter {
       upPressed: this.inputBuffer.jump > 0,
       up: Boolean(input.up || this.inputBuffer.jump > 0),
     } : input;
+    if (canControl && commandInput && commandInput.superPressed && this.superMeter < 100 && this.superErrorCooldown <= 0) {
+      if (audio) audio.playSfx('error');
+      this.superErrorCooldown = 0.3;
+    }
 
     // Smooth trailing HP bar
     if (this.displayHp > this.hp) {
@@ -450,6 +459,7 @@ export class Fighter {
     if (this.blockFlashFrames > 0) this.blockFlashFrames = Math.max(0, this.blockFlashFrames - dtFrames);
     if (this.armorFlash > 0) this.armorFlash = Math.max(0, this.armorFlash - dt * 6);
     if (this.superAuraTimer > 0) this.superAuraTimer = Math.max(0, this.superAuraTimer - dt);
+    if (this.superErrorCooldown > 0) this.superErrorCooldown = Math.max(0, this.superErrorCooldown - dt);
     if (this.landingSquash > 0) this.landingSquash = Math.max(0, this.landingSquash - dt * 10);
     if (this.dustCooldown > 0) this.dustCooldown -= dt;
     if (this.chargeSfxCooldown > 0) this.chargeSfxCooldown -= dt;
@@ -745,12 +755,20 @@ export class Fighter {
     if ((m.kind === 'beam_projectile' || m.kind === 'super_projectile') && !this.moveHasHit && f >= m.startup) {
       this.moveHasHit = true;
       combat.spawnProjectile(this, m);
-      if (audio) audio.playSfx('beamFire');
+      if (audio) {
+        audio.playSfx(
+          m.kind === 'super_projectile'
+            ? 'supernovaLaunch'
+            : m.projectile && m.projectile.shape === 'batarang'
+              ? 'batarang'
+              : 'kiShot'
+        );
+      }
       if (stage) stage.spawnDust(this.x - this.facing * 18, FLOOR_Y, -this.facing, 8, `${m.projectile.color}aa`);
     } else if (m.kind === 'super_beam' && !this.moveHasHit && f >= m.startup) {
       this.moveHasHit = true;
       combat.spawnBeam(this, m);
-      if (audio) audio.playSfx('beamFire');
+      if (audio) audio.playSfx('superBeamRoar');
     } else if (m.kind === 'dash_orb') {
       if (f === m.startup && audio) audio.playSfx('rasengan');
       if (f >= m.startup && f < m.startup + m.active) {
@@ -773,7 +791,7 @@ export class Fighter {
     } else if (m.kind === 'shockwave' && !this.moveHasHit && f >= m.startup) {
       this.moveHasHit = true;
       combat.spawnShockwave(this, m);
-      if (audio) audio.playSfx('thunderclap');
+      if (audio) audio.playSfx(this.currentMoveKey === 'super' ? 'shockwaveLaunch' : 'thunderclap');
       if (stage) stage.spawnDust(this.x + this.facing * 35, FLOOR_Y, this.facing, 12, `${m.shockwaveColor || '#86efac'}aa`);
     } else if (m.kind === 'shadow_clones' && !this.moveHasHit && f >= m.startup) {
       this.moveHasHit = true;
@@ -802,7 +820,7 @@ export class Fighter {
     } else if (m.kind === 'doom_pillars' && !this.moveHasHit && f >= m.startup) {
       this.moveHasHit = true;
       combat.spawnDoomPillars(this, opponent, m);
-      if (audio) audio.playSfx('seismicSlam');
+      if (audio) audio.playSfx('shockwaveLaunch');
     } else if (m.kind === 'melee' && this.grounded) {
       // Synced physical lunge right as active hitbox turns on
       if (f < m.startup) {
@@ -826,6 +844,11 @@ export class Fighter {
     }
 
     if (this.stateFrame >= total || (this.state === STATE.ATTACK_AIR && this.grounded && this.stateFrame > 4)) {
+      const missedBasicMove = !this.moveHasHit &&
+        ['light', 'medium', 'heavy', 'air'].includes(this.currentMoveKey);
+      if (missedBasicMove && audio) {
+        audio.playSfx(this.currentMoveKey === 'light' ? 'whiffLight' : 'whiffHeavy');
+      }
       this.currentMove = null;
       this.currentMoveKey = null;
       this.currentMoveIsAntiAir = false;
