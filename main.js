@@ -820,7 +820,10 @@ function mainLoop(now) {
     cutscene.render(ctx, canvas.width, canvas.height);
     if (cutscene.isFinished()) {
       audio.stopCutsceneAudio();
-      showScreen('MENU');
+      app.mode = 'ai';
+      app.selectTurn = 0;
+      app.tutorialReturnTo = 'select';
+      showScreen('SELECT');
     }
   } else if (app.screen === 'BATTLE' || app.screen === 'VICTORY') {
     const stepP1 = app.activeModal ? null : snap.p1;
