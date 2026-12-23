@@ -1,12 +1,16 @@
 {
-  "frameW": 56,
-  "frameH": 47,
+  "frameW": 57,
+  "frameH": 44,
   "cols": 6,
   "rows": 6,
+  "grid": [
+    6,
+    6
+  ],
   "frames": 35,
   "anchorX": 28,
-  "anchorY": 45,
-  "scale": 3.15,
+  "anchorY": 42,
+  "scale": 3.27,
   "animations": {
     "idle": {
       "frames": [
@@ -15,7 +19,7 @@
         2,
         3
       ],
-      "fps": 7,
+      "fps": 6,
       "loop": true
     },
     "walk": {
@@ -25,7 +29,7 @@
         8,
         9
       ],
-      "fps": 10,
+      "fps": 11,
       "loop": true
     },
     "walkBack": {
@@ -35,29 +39,30 @@
         7,
         6
       ],
-      "fps": 9,
+      "fps": 10,
       "loop": true
     },
     "dash": {
       "frames": [
         10,
-        11
+        11,
+        12
       ],
-      "fps": 12,
+      "fps": 14,
       "loop": false
     },
     "jump": {
       "frames": [
-        12,
-        13
+        13,
+        14
       ],
       "fps": 8,
       "loop": false
     },
     "air": {
       "frames": [
-        12,
-        13
+        13,
+        14
       ],
       "fps": 8,
       "loop": false
@@ -78,14 +83,14 @@
     },
     "charge": {
       "frames": [
-        0
+        0,
+        1
       ],
       "fps": 8,
       "loop": true
     },
     "light": {
       "frames": [
-        14,
         15,
         16,
         17
@@ -117,7 +122,7 @@
         25,
         26
       ],
-      "fps": 10,
+      "fps": 12,
       "loop": false
     },
     "super": {
@@ -127,7 +132,7 @@
         29,
         30
       ],
-      "fps": 10,
+      "fps": 12,
       "loop": false
     },
     "hit": {
@@ -146,9 +151,5 @@
       "fps": 5,
       "loop": false
     }
-  },
-  "grid": [
-    6,
-    6
-  ]
+  }
 }
