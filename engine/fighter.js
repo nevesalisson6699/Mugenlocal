@@ -1060,14 +1060,31 @@ export class Fighter {
     ctx.save();
     ctx.translate(Math.round(this.x), Math.round(this.y));
 
-    const halo = ctx.createRadialGradient(0, -h * 0.45, w * 0.08, 0, -h * 0.45, Math.max(w, h * 0.6));
+    const haloY = -h * 0.5;
+    const halo = ctx.createRadialGradient(0, haloY, w * 0.08, 0, haloY, Math.max(w, h * 0.48));
     halo.addColorStop(0, `${color}66`);
     halo.addColorStop(0.48, `${color}30`);
     halo.addColorStop(1, `${color}00`);
     ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.ellipse(0, -h * 0.46, w * 0.72, h * 0.56, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, haloY, w * 0.72, h * 0.4, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    const footGlow = ctx.createRadialGradient(0, 2, 0, 0, 2, w * 0.76);
+    footGlow.addColorStop(0, `${color}36`);
+    footGlow.addColorStop(0.62, `${color}16`);
+    footGlow.addColorStop(1, `${color}00`);
+    ctx.fillStyle = footGlow;
+    ctx.beginPath();
+    ctx.ellipse(0, 2, w * 0.76, Math.max(3, w * 0.13), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const flameGradient = ctx.createLinearGradient(0, 5, 0, -h);
+    flameGradient.addColorStop(0, `${color}00`);
+    flameGradient.addColorStop(0.1, `${color}18`);
+    flameGradient.addColorStop(0.28, `${color}aa`);
+    flameGradient.addColorStop(0.82, `${color}dd`);
+    flameGradient.addColorStop(1, `${color}66`);
 
     ctx.globalAlpha = isCharging ? 0.72 : 0.58;
     for (let i = -3; i <= 3; i++) {
@@ -1079,8 +1096,9 @@ export class Fighter {
       ctx.moveTo(baseX - flameW, 0);
       ctx.quadraticCurveTo(baseX - flameW * 1.35 + sway, -peak * 0.48, baseX + sway, -peak);
       ctx.quadraticCurveTo(baseX + flameW * 1.35 + sway, -peak * 0.48, baseX + flameW, 0);
+      ctx.quadraticCurveTo(baseX + flameW * 0.55, 5, baseX - flameW, 0);
       ctx.closePath();
-      ctx.fillStyle = color;
+      ctx.fillStyle = flameGradient;
       ctx.fill();
 
       ctx.beginPath();
