@@ -20,10 +20,10 @@
       "meta": true
     },
     "hulk": {
-      "idle": true,
-      "portrait": true,
-      "sheet": true,
-      "meta": true
+      "idle": "hulk/idle.png",
+      "portrait": "hulk/portrait.png",
+      "sheet": "hulk/sheet.png",
+      "meta": "hulk/meta.json"
     },
     "superman": {
       "idle": true,
@@ -32,16 +32,16 @@
       "meta": true
     },
     "kratos": {
-      "idle": true,
-      "portrait": true,
-      "sheet": false,
-      "meta": false
+      "idle": "kratos/idle.png",
+      "portrait": "kratos/portrait.png",
+      "sheet": "kratos/sheet.png",
+      "meta": "kratos/meta.json"
     },
     "sonic": {
-      "idle": true,
-      "portrait": true,
-      "sheet": false,
-      "meta": false
+      "idle": "sonic/idle.png",
+      "portrait": "sonic/portrait.png",
+      "sheet": "sonic/sheet.png",
+      "meta": "sonic/meta.json"
     },
     "mario": {
       "idle": true,
@@ -50,10 +50,10 @@
       "meta": true
     },
     "vegeta": {
-      "idle": true,
-      "portrait": true,
-      "sheet": true,
-      "meta": true
+      "idle": "vegeta/idle.png",
+      "portrait": "vegeta/portrait.png",
+      "sheet": "vegeta/sheet.png",
+      "meta": "vegeta/meta.json"
     },
     "kakashi": {
       "idle": true,
@@ -68,28 +68,28 @@
       "meta": true
     },
     "frieza": {
-      "idle": true,
-      "portrait": true,
-      "sheet": true,
-      "meta": true
+      "idle": "frieza/idle.png",
+      "portrait": "frieza/portrait.png",
+      "sheet": "frieza/sheet.png",
+      "meta": "frieza/meta.json"
     },
     "saitama": {
-      "idle": true,
-      "portrait": true,
-      "sheet": false,
-      "meta": false
+      "idle": "saitama/idle.png",
+      "portrait": "saitama/portrait.png",
+      "sheet": "saitama/sheet.png",
+      "meta": "saitama/meta.json"
     },
     "spiderman": {
-      "idle": true,
-      "portrait": true,
-      "sheet": true,
-      "meta": true
+      "idle": "spiderman/idle.png",
+      "portrait": "spiderman/portrait.png",
+      "sheet": "spiderman/sheet.png",
+      "meta": "spiderman/meta.json"
     },
     "batman": {
-      "idle": true,
-      "portrait": true,
-      "sheet": true,
-      "meta": true
+      "idle": "batman/idle.png",
+      "portrait": "batman/portrait.png",
+      "sheet": "batman/sheet.png",
+      "meta": "batman/meta.json"
     },
     "striker": {
       "idle": false,

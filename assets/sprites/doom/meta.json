@@ -13,144 +13,125 @@
         0,
         1,
         2,
-        4
+        3
       ],
       "fps": 6,
       "loop": true
     },
     "walk": {
       "frames": [
-        5,
         6,
         7,
         8,
-        9,
-        10
+        9
       ],
-      "fps": 9,
+      "fps": 10,
       "loop": true
     },
     "walkBack": {
       "frames": [
-        10,
         9,
         8,
         7,
-        6,
-        5
+        6
       ],
-      "fps": 8,
+      "fps": 9,
       "loop": true
     },
     "dash": {
       "frames": [
         5,
-        6,
-        7
+        17
       ],
       "fps": 12,
-      "loop": true
+      "loop": false
     },
     "jump": {
       "frames": [
-        11,
-        12,
-        13
-      ],
-      "fps": 8,
-      "loop": false
-    },
-    "air": {
-      "frames": [
-        11,
-        12,
-        13
+        17,
+        18
       ],
       "fps": 8,
       "loop": false
     },
     "crouch": {
       "frames": [
-        16
+        19
       ],
-      "fps": 4,
-      "loop": true
-    },
-    "charge": {
-      "frames": [
-        0,
-        1
-      ],
-      "fps": 8,
+      "fps": 6,
       "loop": true
     },
     "light": {
       "frames": [
-        17,
-        18,
-        19,
-        20
+        12,
+        13,
+        12
       ],
       "fps": 14,
       "loop": false
     },
     "medium": {
       "frames": [
-        21,
-        22,
-        23,
-        24
+        14,
+        15,
+        26
       ],
       "fps": 12,
       "loop": false
     },
     "heavy": {
       "frames": [
-        21,
-        22,
-        23,
-        24
+        14,
+        26
       ],
-      "fps": 12,
-      "loop": false
-    },
-    "special": {
-      "frames": [
-        25,
-        26,
-        27,
-        28
-      ],
-      "fps": 12,
-      "loop": false
-    },
-    "super": {
-      "frames": [
-        29,
-        30,
-        31
-      ],
-      "fps": 12,
+      "fps": 10,
       "loop": false
     },
     "block": {
       "frames": [
         16
       ],
-      "fps": 4,
+      "fps": 6,
       "loop": true
+    },
+    "charge": {
+      "frames": [
+        21,
+        22
+      ],
+      "fps": 8,
+      "loop": true
+    },
+    "special": {
+      "frames": [
+        25,
+        23,
+        24
+      ],
+      "fps": 10,
+      "loop": false
+    },
+    "super": {
+      "frames": [
+        21,
+        22,
+        23
+      ],
+      "fps": 10,
+      "loop": false
     },
     "hit": {
       "frames": [
-        29,
-        30
+        25,
+        27
       ],
       "fps": 10,
       "loop": false
     },
     "ko": {
       "frames": [
-        31
+        28,
+        29
       ],
       "fps": 6,
       "loop": false
