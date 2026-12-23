@@ -331,10 +331,19 @@ export class CombatSystem {
       return true;
     }
 
-    const heavy = move.damage >= 85 || move.kind === 'super_beam' || move.kind === 'seismic_slam';
-    // Normal hit application + crisp 2–3 frame solid white hit flash
+    const isSuperMove =
+      attacker.state === STATE.ATTACK_SUPER ||
+      move.kind === 'super_beam' ||
+      move.kind === 'seismic_slam' ||
+      move.kind === 'doom_pillars' ||
+      move.kind === 'ultra_barrage' ||
+      move.kind === 'shadow_clones';
+    const isSpecialMove = attacker.state === STATE.ATTACK_SPECIAL || isProjectile;
+    const isHeavyKick = attacker.state === STATE.ATTACK_HEAVY || move.damage >= 80;
+
+    // Normal hit application + crisp 3-frame solid white impact flash
     defender.hp = Math.max(0, defender.hp - dmg);
-    defender.hitFlashFrames = heavy ? 3 : 2;
+    defender.hitFlashFrames = 3;
     attacker.totalDamageDealt += dmg;
     attacker.comboCount += 1;
     attacker.comboTimer = 1.35;
@@ -354,7 +363,7 @@ export class CombatSystem {
     defender.currentMoveKey = null;
     defender.stateFrame = 0;
 
-    if (move.damage >= 90 || move.knockbackX >= 330 || defender.hp <= 0) {
+    if (move.damage >= 85 || move.knockbackX >= 300 || defender.hp <= 0) {
       // Parabolic knockdown arc with tumbling rotation & single floor bounce
       defender.state = STATE.KNOCKDOWN;
       defender.knockBounced = false;
@@ -366,11 +375,27 @@ export class CombatSystem {
       defender.stunFrames = move.hitstun || 16;
     }
 
-    this.hitstopFrames = Math.max(this.hitstopFrames, move.hitstop || (heavy ? 6 : 3));
-    this.shakeAmount = Math.max(this.shakeAmount, heavy ? 13 : 5);
-    this._spawnDirectionalSparks(hitX, hitY, knockDir, heavy ? '#fbbf24' : '#fb923c', heavy ? 18 : 11);
+    // Proportional arcade hitstop (3 light, 5 kick, 7-9 special/super) & screen shake
+    const hitstop = isSuperMove
+      ? Math.max(7, Math.min(9, move.hitstop || 8))
+      : isSpecialMove
+        ? Math.max(7, move.hitstop || 7)
+        : isHeavyKick
+          ? Math.max(5, move.hitstop || 5)
+          : Math.max(3, move.hitstop || 3);
+    const shake = isSuperMove ? 18 : isSpecialMove ? 13 : isHeavyKick ? 11 : 4.5;
 
-    if (this.audio) this.audio.playSfx(heavy ? 'hitHeavy' : 'hitLight');
+    this.hitstopFrames = Math.max(this.hitstopFrames, hitstop);
+    this.shakeAmount = Math.max(this.shakeAmount, shake);
+    this._spawnDirectionalSparks(
+      hitX,
+      hitY,
+      knockDir,
+      isSuperMove ? '#fef08a' : (isHeavyKick || isSpecialMove ? '#fbbf24' : '#fb923c'),
+      isSuperMove ? 22 : (isHeavyKick || isSpecialMove ? 16 : 11)
+    );
+
+    if (this.audio) this.audio.playSfx(isHeavyKick || isSpecialMove || isSuperMove ? 'hitHeavy' : 'hitLight');
     return true;
   }
 

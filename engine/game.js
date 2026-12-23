@@ -593,6 +593,8 @@ export class BattleEngine {
       fps: Number(this.fps.toFixed(1)),
       paused: this.paused,
       superSlowTimer: Number(this.superSlowTimer.toFixed(2)),
+      hitstopFrames: Number(this.combat.hitstopFrames.toFixed(1)),
+      shakeAmount: Number(this.combat.shakeAmount.toFixed(1)),
       debugHitboxes: this.debugHitboxes,
       fighters: [this.f1, this.f2].filter(Boolean).map((f) => ({
         id: f.def.id,

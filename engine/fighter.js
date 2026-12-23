@@ -228,11 +228,11 @@ export class Fighter {
       const baseCancels = Array.isArray(base.cancelInto) ? base.cancelInto : ['heavy', 'special', 'super'];
       const cancels = baseCancels.filter((c) => c !== 'medium');
       if (!cancels.includes('heavy')) cancels.unshift('heavy');
-      return { ...base, lungeSpeed: base.lungeSpeed || 190, cancelInto: cancels };
+      return { ...base, lungeSpeed: base.lungeSpeed || 240, cancelInto: cancels };
     }
     if (moveKey === 'heavy') {
       const baseCancels = Array.isArray(base.cancelInto) ? base.cancelInto : ['special', 'super'];
-      return { ...base, lungeSpeed: base.lungeSpeed || 360, cancelInto: baseCancels };
+      return { ...base, lungeSpeed: base.lungeSpeed || 430, cancelInto: baseCancels };
     }
     return base;
   }
@@ -395,7 +395,7 @@ export class Fighter {
     if (this.blockFlashFrames > 0) this.blockFlashFrames = Math.max(0, this.blockFlashFrames - dtFrames);
     if (this.armorFlash > 0) this.armorFlash = Math.max(0, this.armorFlash - dt * 6);
     if (this.superAuraTimer > 0) this.superAuraTimer = Math.max(0, this.superAuraTimer - dt);
-    if (this.landingSquash > 0) this.landingSquash = Math.max(0, this.landingSquash - dt * 7);
+    if (this.landingSquash > 0) this.landingSquash = Math.max(0, this.landingSquash - dt * 10);
     if (this.dustCooldown > 0) this.dustCooldown -= dt;
     if (this.chargeSfxCooldown > 0) this.chargeSfxCooldown -= dt;
     if (this.specialCooldown > 0) this.specialCooldown = Math.max(0, this.specialCooldown - dt);
@@ -536,12 +536,12 @@ export class Fighter {
             if (audio) audio.playSfx('jump');
             if (stage) stage.spawnDust(this.x, FLOOR_Y, -this.dashDir, 8);
           } else {
-            const mult = this.state === STATE.DASH_F ? 2.15 : 1.85;
+            const mult = this.state === STATE.DASH_F ? 2.35 : 1.95;
             this.vx = this.dashDir * this.def.attributes.walkSpeed * mult;
-            if (Math.floor(this.stateFrame) % 3 === 0) this._pushAfterimage();
+            if (Math.floor(this.stateFrame) % 2 === 0) this._pushAfterimage();
             if (this.dustCooldown <= 0 && stage) {
-              stage.spawnDust(this.x - this.dashDir * 20, FLOOR_Y, -this.dashDir, 4, `${this.def.auraColor}aa`);
-              this.dustCooldown = 0.09;
+              stage.spawnDust(this.x - this.dashDir * 20, FLOOR_Y, -this.dashDir, 5, `${this.def.auraColor}cc`);
+              this.dustCooldown = 0.08;
             }
             if (this.dashTimer <= 0) {
               this.state = STATE.IDLE;
@@ -556,13 +556,13 @@ export class Fighter {
             this.state = isDashForward ? STATE.DASH_F : STATE.DASH_B;
             this.stateFrame = 0;
             this.dashDir = tapDir;
-            this.dashTimer = 0.22;
+            this.dashTimer = 0.24;
             this.lastTapDir = 0;
             this.lastTapTimer = 0;
-            this.vx = tapDir * this.def.attributes.walkSpeed * (isDashForward ? 2.15 : 1.85);
+            this.vx = tapDir * this.def.attributes.walkSpeed * (isDashForward ? 2.35 : 1.95);
             this._pushAfterimage();
             if (audio) audio.playSfx('dash');
-            if (stage) stage.spawnDust(this.x - tapDir * 22, FLOOR_Y, -tapDir, 9, '#e2e8f0');
+            if (stage) stage.spawnDust(this.x - tapDir * 22, FLOOR_Y, -tapDir, 12, '#e2e8f0');
           } else {
             if (tapDir !== 0) {
               this.lastTapDir = tapDir;
@@ -621,9 +621,9 @@ export class Fighter {
               this.vx = this.def.attributes.walkSpeed * this.facing;
               this.state = STATE.WALK_F;
               if (this.dustCooldown <= 0 && stage) {
-                stage.spawnDust(this.x - this.facing * 18, FLOOR_Y, -this.facing, 3);
+                stage.spawnDust(this.x - this.facing * 18, FLOOR_Y, -this.facing, 4);
                 if (audio) audio.playSfx('step');
-                this.dustCooldown = 0.16;
+                this.dustCooldown = 0.14;
               }
               if (this.def.attributes.afterimageDash && Math.floor(this.stateFrame) % 6 === 0) {
                 this._pushAfterimage();
@@ -633,8 +633,8 @@ export class Fighter {
               this.vx = -this.def.attributes.walkSpeed * 0.78 * this.facing;
               this.state = STATE.WALK_B;
               if (this.dustCooldown <= 0 && stage) {
-                stage.spawnDust(this.x + this.facing * 16, FLOOR_Y, this.facing, 2);
-                this.dustCooldown = 0.2;
+                stage.spawnDust(this.x + this.facing * 16, FLOOR_Y, this.facing, 3);
+                this.dustCooldown = 0.17;
               }
             } else {
               this.chargeTimer = 0;
@@ -899,6 +899,12 @@ export class Fighter {
       facing: this.facing,
       tintColor: flashColor,
       move: this.currentMove,
+      vx: this.vx,
+      vy: this.vy,
+      grounded: this.grounded,
+      landingSquash: this.landingSquash,
+      auraColor: this.def.auraColor,
+      superAuraColor: this.def.superAuraColor,
       blockFlashFrames: this.blockFlashFrames,
     });
     const drewIdle = !drewExternal && spriteLoader.drawIdleSprite(ctx, this.def.id, this.state, this.animTime, this.stateFrame, {

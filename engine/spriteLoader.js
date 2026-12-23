@@ -324,7 +324,17 @@ export class SpriteLoader {
     const rec = this.sheets.get(fighterId);
     if (!rec || !rec.ready || !rec.meta) return false;
 
-    const { facing = 1, tintColor = null, scaleMult = 1, move = null, blockFlashFrames = 0 } = opts;
+    const {
+      facing = 1,
+      tintColor = null,
+      scaleMult = 1,
+      move = null,
+      vx = 0,
+      vy = 0,
+      landingSquash = 0,
+      auraColor = '#38bdf8',
+      blockFlashFrames = 0,
+    } = opts;
     const meta = rec.meta;
     const grid = Array.isArray(meta.grid) && meta.grid.length === 2 ? meta.grid : null;
     const cols = grid ? Math.max(1, grid[0]) : 0;
@@ -392,24 +402,88 @@ export class SpriteLoader {
     const dx = Math.round(-dw * 0.5);
     const dy = Math.round(-anchorY * drawScale);
 
+    // Subtle responsive juice for multi-frame ANIM fighters (dash tilt, landing squash, hit-stun recoil)
+    let ox = 0;
+    let oy = 0;
+    let rot = 0;
+    let scX = 1;
+    let scY = 1;
+
+    if (state === 'DASH_F') {
+      ox = 6;
+      oy = -3;
+      rot = 0.22;
+      scX = 1.12;
+      scY = 0.92;
+    } else if (state === 'DASH_B') {
+      ox = -6;
+      oy = -3;
+      rot = -0.18;
+      scX = 1.08;
+      scY = 0.94;
+    } else if (state === 'HITSTUN') {
+      ox = -6 + (stateFrame < 8 ? Math.sin(stateFrame * 3.4) * 3.5 : 0);
+      rot = -0.18;
+    } else if (state === 'JUMP' || state === 'ATTACK_AIR') {
+      rot = Math.max(-0.14, Math.min(0.16, (vx * facing) / 1800));
+      if (vy < -140) {
+        scX = 0.94;
+        scY = 1.08;
+      }
+    }
+    if (landingSquash > 0.01 && (state === 'IDLE' || state === 'WALK_F' || state === 'WALK_B' || state === 'CROUCH')) {
+      scX *= 1 + landingSquash * 0.16;
+      scY *= 1 - landingSquash * 0.14;
+    }
+
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.scale(facing, 1);
+    if (ox !== 0 || oy !== 0) ctx.translate(Math.round(ox), Math.round(oy));
+    if (rot !== 0) ctx.rotate(rot);
+    if (scX !== 1 || scY !== 1) ctx.scale(scX, scY);
     drawPixelCanvasTinted(ctx, rec.image, sx, sy, fw, fh, dx, dy, dw, dh, tintColor);
 
     if (!tintColor && (state === 'BLOCK_STAND' || state === 'BLOCK_CROUCH')) {
-      const flash = blockFlashFrames > 0 && Math.floor(blockFlashFrames) % 2 === 0;
-      const syTop = state === 'BLOCK_CROUCH' ? -Math.round(dh * 0.62) : -Math.round(dh * 0.78);
-      const bh = state === 'BLOCK_CROUCH' ? Math.round(dh * 0.5) : Math.round(dh * 0.66);
-      const bx = Math.round(dw * 0.24);
-      ctx.fillStyle = flash ? '#ffffff' : '#38bdf8';
-      ctx.fillRect(bx, syTop, flash ? 10 : 7, bh);
-      ctx.fillStyle = '#e0f2fe';
-      ctx.fillRect(bx + 2, syTop + 6, 3, Math.max(8, bh - 12));
+      this._drawGuardShield(ctx, dw, dh, state, blockFlashFrames, animTime, auraColor);
     }
 
     ctx.restore();
     return true;
+  }
+
+  _drawGuardShield(ctx, dw, dh, state, blockFlashFrames, animTime, auraColor = '#38bdf8') {
+    const flash = blockFlashFrames > 0;
+    const pulse = Math.floor(animTime * 18) % 2 === 0;
+    const syTop = state === 'BLOCK_CROUCH' ? -Math.round(dh * 0.68) : -Math.round(dh * 0.88);
+    const bh = state === 'BLOCK_CROUCH' ? Math.round(dh * 0.56) : Math.round(dh * 0.72);
+    const bx = Math.round(dw * 0.28);
+    const bw = flash ? 14 : 9;
+
+    // Soft translucent backing plate
+    ctx.fillStyle = flash ? 'rgba(255, 255, 255, 0.72)' : 'rgba(56, 189, 248, 0.34)';
+    ctx.fillRect(bx - 4, syTop - 2, bw + 8, bh + 4);
+
+    // Beveled arcade energy barrier
+    ctx.fillStyle = flash ? '#ffffff' : (pulse ? '#38bdf8' : auraColor);
+    ctx.fillRect(bx, syTop, bw, bh);
+    ctx.fillStyle = '#0ea5e9';
+    ctx.fillRect(bx + bw - 3, syTop + 4, 3, Math.max(8, bh - 8));
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(bx + 2, syTop + 6, 3, Math.max(8, bh - 12));
+
+    // Top/bottom pixel shield caps
+    ctx.fillStyle = flash ? '#fef08a' : '#e0f2fe';
+    ctx.fillRect(bx - 5, syTop, 8, 5);
+    ctx.fillRect(bx - 5, syTop + bh - 5, 8, 5);
+
+    // Impact sparks burst while absorbing hit
+    if (flash) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(bx + bw + 2, syTop + Math.round(bh * 0.22), 10, 4);
+      ctx.fillRect(bx + bw + 5, syTop + Math.round(bh * 0.5), 14, 5);
+      ctx.fillRect(bx + bw + 2, syTop + Math.round(bh * 0.76), 9, 4);
+    }
   }
 
   /**
@@ -455,63 +529,73 @@ export class SpriteLoader {
 
     switch (state) {
       case 'IDLE': {
-        const b = Math.sin(animTime * 4.2 * agility);
-        sy = 1 + b * 0.024;
-        sx = 1 - b * 0.014;
+        // Elastic volume-preserving breathing (0.95..1.05) + rhythmic X sway
+        const b = Math.sin(animTime * 4.6 * agility);
+        sy = 1 + b * 0.05;
+        sx = 1 - b * 0.045;
+        ox = Math.sin(animTime * 2.4 * agility) * 2.0;
         break;
       }
       case 'WALK_F': {
-        const hop = Math.abs(Math.sin(animTime * 11 * agility));
-        oy = -Math.round(hop * 5);
-        rot = 0.06;
-        sx = 1.01;
-        sy = 0.99 + hop * 0.02;
+        // Arcade bounce step (4-6px hop) + 13° forward lean
+        const hop = Math.abs(Math.sin(animTime * 11.5 * agility));
+        oy = -Math.round(hop * 6);
+        rot = 0.23;
+        sx = 1.03;
+        sy = 0.97 + hop * 0.05;
         break;
       }
       case 'WALK_B': {
-        const hop = Math.abs(Math.sin(animTime * 9.5 * agility));
-        oy = -Math.round(hop * 3.5);
-        rot = -0.05;
+        // Cautious back step hop + -8° backward lean
+        const hop = Math.abs(Math.sin(animTime * 9.8 * agility));
+        oy = -Math.round(hop * 4.5);
+        rot = -0.14;
+        sx = 1.02;
+        sy = 0.98 + hop * 0.03;
         break;
       }
       case 'DASH_F': {
-        ox = 4;
-        oy = -3;
-        rot = 0.14;
-        sx = 1.06;
-        sy = 0.96;
+        ox = 8;
+        oy = -4;
+        rot = 0.35; // ~20°
+        sx = 1.18;
+        sy = 0.86;
         break;
       }
       case 'DASH_B': {
-        ox = -4;
+        ox = -8;
         oy = -4;
-        rot = -0.12;
+        rot = -0.28;
+        sx = 1.14;
+        sy = 0.88;
         break;
       }
       case 'CROUCH': {
-        sx = 1.08;
-        sy = 0.8;
+        sx = 1.12;
+        sy = 0.78;
         break;
       }
       case 'CHARGE': {
-        const tremor = Math.sin(animTime * 68) * 1.6;
-        const swell = Math.min(0.05, chargeTimer * 0.025);
+        const tremor = Math.sin(animTime * 68) * 2.2;
+        const swell = Math.min(0.08, chargeTimer * 0.04);
         ox = tremor;
-        sx = 1.04 + swell;
-        sy = 0.98 + swell * 0.5;
+        sx = 1.05 + swell;
+        sy = 0.96 + swell * 0.5;
         break;
       }
       case 'JUMP':
       case 'ATTACK_AIR': {
-        const airTilt = Math.max(-0.14, Math.min(0.18, (vx * facing) / 1800));
+        const airTilt = Math.max(-0.24, Math.min(0.26, (vx * facing) / 1400));
         if (vy < -140) {
-          sx = 0.95;
-          sy = 1.06;
-        } else if (vy > 160) {
-          sx = 1.04;
-          sy = 0.97;
+          // Strong takeoff vertical stretch
+          sx = 0.84;
+          sy = 1.22;
+        } else if (vy > 180) {
+          // Falling compression
+          sx = 1.1;
+          sy = 0.92;
         }
-        rot = state === 'ATTACK_AIR' ? airTilt + 0.12 : airTilt;
+        rot = state === 'ATTACK_AIR' ? airTilt + 0.24 : airTilt;
         if (state === 'ATTACK_AIR') inActiveSmear = true;
         break;
       }
@@ -520,52 +604,69 @@ export class SpriteLoader {
       case 'ATTACK_HEAVY':
       case 'ATTACK_SPECIAL':
       case 'ATTACK_SUPER': {
-        const startup = (move && move.startup) || (state === 'ATTACK_LIGHT' ? 4 : state === 'ATTACK_MEDIUM' ? 6 : 8);
+        const startup = (move && move.startup) || (state === 'ATTACK_LIGHT' ? 4 : state === 'ATTACK_HEAVY' ? 8 : 10);
         const active = (move && move.active) || 6;
         const recovery = (move && move.recovery) || 12;
         const f = stateFrame;
         const isHeavy = state === 'ATTACK_HEAVY';
-        const isMed = state === 'ATTACK_MEDIUM';
+        const isSpec = state === 'ATTACK_SPECIAL' || state === 'ATTACK_SUPER';
 
         if (f < startup) {
+          // Phase 1: Wind-up anticipation (pull back, negative lean & slight compression)
           const k = startup > 0 ? Math.min(1, f / startup) : 1;
-          ox = -(isHeavy ? 8 : 5) * k;
-          rot = -0.06 * k;
+          ox = -(isHeavy ? 14 : isSpec ? 11 : 9) * k;
+          rot = -(isHeavy ? 0.22 : isSpec ? 0.16 : 0.14) * k;
+          sx = 1 - 0.08 * k;
+          sy = 1 + 0.07 * k;
         } else if (f < startup + active) {
+          // Phase 2: Impact + aggressive lunge + horizontal stretch!
           inActiveSmear = true;
-          ox = isHeavy ? 14 : isMed ? 10 : 7;
-          rot = isAntiAir ? -0.07 : (isHeavy ? 0.1 : 0.07);
-          if (isAntiAir) oy = -10;
+          ox = isHeavy ? 22 : isSpec ? 18 : 14;
+          rot = isAntiAir ? -0.14 : (isHeavy ? 0.42 : isSpec ? 0.36 : 0.31); // 18°-24°
+          sx = isHeavy ? 1.26 : 1.18;
+          sy = isHeavy ? 0.86 : 0.9;
+          if (isAntiAir) oy = -12;
         } else {
+          // Phase 3: Elastic recovery return to guard
           const r = Math.min(1, (f - startup - active) / Math.max(1, recovery));
           const easeOut = 1 - r;
-          ox = (isHeavy ? 10 : 6) * easeOut;
-          rot = 0.06 * easeOut;
+          const overshoot = Math.sin(r * Math.PI) * 0.06;
+          ox = (isHeavy ? 16 : 10) * easeOut;
+          rot = (isHeavy ? 0.22 : 0.14) * easeOut;
+          sx = 1 + 0.1 * easeOut - overshoot;
+          sy = 1 - 0.06 * easeOut + overshoot * 0.8;
         }
         break;
       }
-      case 'BLOCK_STAND':
+      case 'BLOCK_STAND': {
+        const recoil = stateFrame < 6 ? (6 - stateFrame) * 1.4 : 0;
+        ox = -5 - recoil;
+        rot = -0.14;
+        sx = 1.08;
+        sy = 0.9;
+        break;
+      }
       case 'BLOCK_CROUCH': {
-        const recoil = stateFrame < 6 ? (6 - stateFrame) * 0.9 : 0;
+        const recoil = stateFrame < 6 ? (6 - stateFrame) * 1.2 : 0;
         ox = -4 - recoil;
-        rot = -0.06;
-        if (state === 'BLOCK_CROUCH') {
-          sx = 1.06;
-          sy = 0.8;
-        }
+        rot = -0.12;
+        sx = 1.14;
+        sy = 0.78;
         break;
       }
       case 'HITSTUN': {
-        const jitter = stateFrame < 6 ? Math.sin(stateFrame * 2.8) * 3 : 0;
-        ox = -8 + jitter;
-        rot = -0.12;
+        const jitter = stateFrame < 8 ? Math.sin(stateFrame * 3.1) * 5 : 0;
+        ox = -12 + jitter;
+        rot = -0.32; // ~-18° recoil
+        sx = 0.94;
+        sy = 1.06;
         break;
       }
       case 'KNOCKDOWN':
       case 'DEFEAT': {
         if (!grounded && state === 'KNOCKDOWN') {
-          rot = -Math.min(4.8, stateFrame * 0.22);
-          oy = -24;
+          rot = -Math.min(4.8, stateFrame * 0.24);
+          oy = -26;
         } else {
           const t = Math.min(1, stateFrame / 14);
           rot = -1.52 * (1 - (1 - t) * (1 - t));
@@ -581,16 +682,17 @@ export class SpriteLoader {
       }
       case 'VICTORY': {
         const hop = Math.abs(Math.sin(animTime * 6.0));
-        oy = -Math.round(hop * 8);
+        oy = -Math.round(hop * 9);
         break;
       }
       default:
         break;
     }
 
+    // 6-frame landing squash peaking at scaleX=1.24 / scaleY=0.78
     if (landingSquash > 0.01 && (state === 'IDLE' || state === 'WALK_F' || state === 'WALK_B' || state === 'CROUCH')) {
-      sx *= 1 + landingSquash * 0.1;
-      sy *= 1 - landingSquash * 0.08;
+      sx *= 1 + landingSquash * 0.24;
+      sy *= 1 - landingSquash * 0.22;
     }
 
     ctx.save();
@@ -604,65 +706,53 @@ export class SpriteLoader {
     drawPixelCanvasTinted(ctx, img, 0, 0, iw, ih, Math.round(-dw * 0.5), Math.round(-dh), dw, dh, tintColor);
 
     if (!tintColor && (state === 'BLOCK_STAND' || state === 'BLOCK_CROUCH')) {
-      const flash = blockFlashFrames > 0 && Math.floor(blockFlashFrames) % 2 === 0;
-      const syTop = state === 'BLOCK_CROUCH' ? -Math.round(dh * 0.7) : -Math.round(dh * 0.92);
-      const bh = state === 'BLOCK_CROUCH' ? Math.round(dh * 0.6) : Math.round(dh * 0.74);
-      const bx = Math.round(dw * 0.34);
-      ctx.fillStyle = flash ? '#ffffff' : '#38bdf8';
-      ctx.fillRect(bx, syTop, flash ? 10 : 7, bh);
-      ctx.fillStyle = '#e0f2fe';
-      ctx.fillRect(bx + 2, syTop + 6, 3, Math.max(8, bh - 12));
+      this._drawGuardShield(ctx, dw, dh, state, blockFlashFrames, animTime, auraColor);
     }
 
-    // Crisp hitbox attack smear effects (drawn in front of body, never distorting the sprite!)
+    // Large crisp smear arcs covering hitbox in front of body (never distorting the sprite!)
     if (!tintColor && inActiveSmear) {
       if (state === 'ATTACK_LIGHT') {
-        const y0 = -Math.round(dh * 0.64);
+        const y0 = -Math.round(dh * 0.65);
+        const x0 = Math.round(dw * 0.16);
+        // Fist speed streaks + bold golden-white impact crescent
+        ctx.fillStyle = auraColor;
+        ctx.fillRect(x0 - 4, y0 - 8, 66, 20);
         ctx.fillStyle = '#facc15';
-        ctx.fillRect(Math.round(dw * 0.18), y0 - 2, 58, 10);
+        ctx.fillRect(x0 + 2, y0 - 5, 62, 14);
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(Math.round(dw * 0.26), y0 + 1, 48, 4);
-      } else if (state === 'ATTACK_MEDIUM' && isAntiAir) {
-        for (let i = 0; i < 7; i++) {
-          const a = 0.6 - i * 0.32;
-          const px = Math.round(dw * 0.1 + Math.cos(a) * 48);
-          const py = Math.round(-dh * 0.72 + Math.sin(a) * 60);
-          ctx.fillStyle = i < 2 ? auraColor : '#fbbf24';
-          ctx.fillRect(px, py, 12, 12);
+        ctx.fillRect(x0 + 10, y0 - 1, 56, 6);
+        ctx.fillRect(x0 + 54, y0 - 12, 8, 28);
+      } else if (state === 'ATTACK_HEAVY') {
+        // Wide glowing crescent kick smear covering full heavy hitbox
+        for (let i = 0; i < 10; i++) {
+          const a = -1.25 + i * 0.27;
+          const px = Math.round(dw * 0.16 + Math.cos(a) * 78);
+          const py = Math.round(-dh * 0.56 + Math.sin(a) * 56);
+          ctx.fillStyle = i % 2 === 0 ? auraColor : superAuraColor;
+          ctx.fillRect(px - 2, py - 2, 18, 18);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(px + 3, py + 3, 8, 8);
+        }
+      } else if (state === 'ATTACK_SPECIAL' || state === 'ATTACK_SUPER') {
+        const ringColor = state === 'ATTACK_SUPER' ? superAuraColor : auraColor;
+        for (let i = 0; i < 9; i++) {
+          const a = -1.2 + i * 0.3;
+          const px = Math.round(dw * 0.2 + Math.cos(a) * 68);
+          const py = Math.round(-dh * 0.58 + Math.sin(a) * 50);
+          ctx.fillStyle = ringColor;
+          ctx.fillRect(px - 2, py - 2, 16, 16);
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(px + 3, py + 3, 6, 6);
         }
-      } else if (state === 'ATTACK_MEDIUM') {
-        for (let i = 0; i < 6; i++) {
-          const a = -0.95 + i * 0.34;
-          const px = Math.round(dw * 0.2 + Math.cos(a) * 52);
-          const py = Math.round(-dh * 0.56 + Math.sin(a) * 36);
-          ctx.fillStyle = '#fbbf24';
-          ctx.fillRect(px, py, 11, 11);
-          if (i >= 1 && i <= 4) {
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(px + 3, py + 3, 5, 5);
-          }
-        }
-      } else if (state === 'ATTACK_HEAVY') {
-        for (let i = 0; i < 8; i++) {
-          const a = -1.1 + i * 0.31;
-          const px = Math.round(dw * 0.18 + Math.cos(a) * 68);
-          const py = Math.round(-dh * 0.58 + Math.sin(a) * 46);
-          ctx.fillStyle = i % 2 === 0 ? '#e11d48' : superAuraColor;
+      } else if (state === 'ATTACK_AIR') {
+        for (let i = 0; i < 7; i++) {
+          const a = -0.75 + i * 0.28;
+          const px = Math.round(dw * 0.18 + Math.cos(a) * 54);
+          const py = Math.round(-dh * 0.38 + Math.sin(a) * 38);
+          ctx.fillStyle = auraColor;
           ctx.fillRect(px, py, 14, 14);
           ctx.fillStyle = '#ffffff';
-          ctx.fillRect(px + 4, py + 4, 6, 6);
-        }
-      } else if (state === 'ATTACK_AIR') {
-        for (let i = 0; i < 5; i++) {
-          const a = -0.5 + i * 0.34;
-          const px = Math.round(dw * 0.18 + Math.cos(a) * 44);
-          const py = Math.round(-dh * 0.36 + Math.sin(a) * 30);
-          ctx.fillStyle = auraColor;
-          ctx.fillRect(px, py, 10, 10);
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(px + 2, py + 2, 5, 5);
+          ctx.fillRect(px + 3, py + 3, 6, 6);
         }
       }
     }
